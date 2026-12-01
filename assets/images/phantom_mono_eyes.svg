@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="8 32 320 320">
+  <!-- 单色版幽灵图标（带白色眼睛）：外轮廓为单一青蓝填充，仅保留两只白色眼睛，无脸部色块、无渐变、无光晕 -->
+  <g transform="translate(-28 2) scale(2)">
+    <path d="M50,40 C50,40 85,25 125,40 C155,51 155,90 135,115 C115,140 85,165 85,165 L65,165 C65,165 75,130 75,105 C75,75 50,75 50,40 Z" fill="#00E8F5"/>
+    <ellipse cx="103" cy="76" rx="5" ry="8" fill="#FFFFFF" transform="rotate(-10 103 76)"/>
+    <ellipse cx="123" cy="75" rx="5" ry="8" fill="#FFFFFF" transform="rotate(22 123 75)"/>
+  </g>
+</svg>

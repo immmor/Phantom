@@ -20,17 +20,37 @@ class AboutView extends ConsumerStatefulWidget {
   ConsumerState<AboutView> createState() => _AboutViewState();
 }
 
-class _AboutViewState extends ConsumerState<AboutView> {
+class _AboutViewState extends ConsumerState<AboutView>
+    with SingleTickerProviderStateMixin {
   bool _isCheckingUpdate = false;
+  late final AnimationController _rotateController;
+
+  @override
+  void initState() {
+    super.initState();
+    _rotateController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 1),
+    );
+  }
+
+  @override
+  void dispose() {
+    _rotateController.dispose();
+    super.dispose();
+  }
 
   Future<void> _checkUpdate() async {
     if (_isCheckingUpdate) return;
     setState(() => _isCheckingUpdate = true);
+    _rotateController.repeat();
     try {
       final data = await request.checkForUpdate();
       await appController.checkUpdateResultHandle(data: data, isUser: true);
     } finally {
-      if (mounted) setState(() => _isCheckingUpdate = false);
+      if (!mounted) return;
+      _rotateController.stop();
+      setState(() => _isCheckingUpdate = false);
     }
   }
 
@@ -98,23 +118,9 @@ class _AboutViewState extends ConsumerState<AboutView> {
                 const SizedBox(width: 8),
                 GestureDetector(
                   onTap: _isCheckingUpdate ? null : _checkUpdate,
-                  child: SizedBox(
-                    width: 24,
-                    height: 16,
-                    child: _isCheckingUpdate
-                        ? const Center(
-                            child: SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          )
-                        : Center(
-                            child: Text(
-                              '更新',
-                              style: TextStyle(fontSize: 12, color: accent),
-                            ),
-                          ),
+                  child: RotationTransition(
+                    turns: _rotateController,
+                    child: Icon(Icons.refresh, size: 18, color: accent),
                   ),
                 ),
               ],

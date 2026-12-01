@@ -601,11 +601,6 @@ class _ConnectionControl extends ConsumerStatefulWidget {
 
 class _ConnectionControlState extends ConsumerState<_ConnectionControl>
     with TickerProviderStateMixin {
-  late final AnimationController _pulseController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  )..repeat(reverse: true);
-
   late final AnimationController _rippleController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 650),
@@ -613,7 +608,6 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
 
   @override
   void dispose() {
-    _pulseController.dispose();
     _rippleController.dispose();
     super.dispose();
   }
@@ -647,28 +641,6 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
     );
   }
 
-  Widget _buildHalo() {
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.22, end: 0.55).animate(_pulseController),
-      child: ScaleTransition(
-        scale: Tween<double>(begin: 0.86, end: 1).animate(_pulseController),
-        child: Container(
-          width: 196,
-          height: 196,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(
-              colors: [
-                widget.accent.withValues(alpha: 0.1),
-                Colors.transparent,
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen(isStartProvider, (_, __) => _playRipple());
@@ -685,105 +657,71 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
         scale: isStart ? 1.01 : (isConnecting ? 1.005 : 1),
         duration: const Duration(milliseconds: 520),
         curve: Curves.easeOutBack,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 520),
-          curve: Curves.easeOutCubic,
+        child: SizedBox(
           width: 208,
           height: 208,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: isStart
-                    ? accent.withValues(alpha: 0.16)
-                    : Colors.black.withValues(alpha: 0.06),
-                blurRadius: isStart ? 44 : 24,
-                spreadRadius: isStart ? 2 : 0,
-              ),
-            ],
-          ),
-          child: GlassSurface(
-            borderRadius: BorderRadius.circular(104),
-            blur: 24,
-            tintOpacity: 0.24,
-            borderOpacity: 0.5,
-            boxShadow: const [],
-            child: Center(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  _buildHalo(),
-                  _buildRipple(),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 520),
-                    width: 180,
-                    height: 180,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: accent.withValues(
-                          alpha: isStart ? 0.34 : 0.1,
+          child: Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                _buildRipple(),
+                KeyedSubtree(
+                  key: globalState.homeLogoKey,
+                  child: const SizedBox(width: 88, height: 88),
+                ),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 600),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: (currentChild, previousChildren) {
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        ...previousChildren,
+                        if (currentChild != null) currentChild,
+                      ],
+                    );
+                  },
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: 0.92, end: 1).animate(
+                          animation,
                         ),
-                        width: isStart ? 1.2 : 0.8,
+                        child: child,
                       ),
-                    ),
-                  ),
-                  KeyedSubtree(
-                    key: globalState.homeLogoKey,
-                    child: const SizedBox(width: 68, height: 68),
-                  ),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 600),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    layoutBuilder: (currentChild, previousChildren) {
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          ...previousChildren,
-                          if (currentChild != null) currentChild,
-                        ],
-                      );
-                    },
-                    transitionBuilder: (child, animation) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(
-                          scale: Tween<double>(begin: 0.92, end: 1).animate(
-                            animation,
+                    );
+                  },
+                  child: isConnecting
+                      ? SizedBox(
+                          key: const ValueKey('connecting'),
+                          width: 72,
+                          height: 72,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.6,
+                            valueColor: AlwaysStoppedAnimation<Color>(accent),
                           ),
-                          child: child,
+                        )
+                      : isStart
+                      ? SvgPicture.asset(
+                          key: const ValueKey('connected'),
+                          'assets/images/phantom_mono.svg',
+                          width: 88,
+                          height: 88,
+                        )
+                      : SvgPicture.asset(
+                          key: const ValueKey('idle'),
+                          'assets/images/phantom.svg',
+                          width: 88,
+                          height: 88,
+                          colorFilter: ColorFilter.mode(
+                            context.colorScheme.onSurfaceVariant.opacity60,
+                            BlendMode.srcIn,
+                          ),
                         ),
-                      );
-                    },
-                    child: isConnecting
-                        ? SizedBox(
-                            key: const ValueKey('connecting'),
-                            width: 56,
-                            height: 56,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.6,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                accent,
-                              ),
-                            ),
-                          )
-                        : SvgPicture.asset(
-                            key: ValueKey(isStart ? 'connected' : 'idle'),
-                            'assets/images/phantom.svg',
-                            width: 68,
-                            height: 68,
-                            colorFilter: isStart
-                                ? null
-                                : ColorFilter.mode(
-                                    context.colorScheme.onSurfaceVariant
-                                        .opacity60,
-                                    BlendMode.srcIn,
-                                  ),
-                          ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

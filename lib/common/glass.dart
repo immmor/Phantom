@@ -38,10 +38,12 @@ class GlassSurface extends StatelessWidget {
       decoration: BoxDecoration(
         color: surface.withOpacity(tintOpacity),
         borderRadius: radius,
-        border: Border.all(
-          color: outline.withOpacity(borderOpacity * 0.35),
-          width: 1,
-        ),
+        border: borderOpacity <= 0
+            ? null
+            : Border.all(
+                color: outline.withOpacity(borderOpacity * 0.35),
+                width: 1,
+              ),
         boxShadow: boxShadow ??
             [
               BoxShadow(

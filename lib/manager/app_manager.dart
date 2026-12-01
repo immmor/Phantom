@@ -222,14 +222,43 @@ class AppSidebarContainer extends ConsumerWidget {
     );
   }
 
-  /// 侧边栏品牌头：直接使用连接状态下的原色 logo
+  /// 侧边栏品牌头：跟随连接状态切换配色
   Widget _buildSidebarBrand(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: SvgPicture.asset(
-        'assets/images/phantom.svg',
-        width: 34,
-        height: 34,
+      child: Consumer(
+        builder: (context, ref, _) {
+          final isStart = ref.watch(isStartProvider);
+          final coreStatus = ref.watch(coreStatusProvider);
+          if (coreStatus == CoreStatus.connecting) {
+            return SizedBox(
+              width: 34,
+              height: 34,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    context.colorScheme.primary,
+                  ),
+                ),
+              ),
+            );
+          }
+          return SvgPicture.asset(
+            isStart
+                ? 'assets/images/phantom_mono.svg'
+                : 'assets/images/phantom.svg',
+            width: 34,
+            height: 34,
+            colorFilter: isStart
+                ? null
+                : ColorFilter.mode(
+                    context.colorScheme.onSurfaceVariant.opacity60,
+                    BlendMode.srcIn,
+                  ),
+          );
+        },
       ),
     );
   }

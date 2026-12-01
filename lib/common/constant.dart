@@ -102,8 +102,8 @@ const profilesStoreKey = PageStorageKey<String>('profiles');
 /// 默认主色：低饱和鼠尾草绿，自然清新
 const defaultPrimaryColor = 0xFF86BBA4;
 
-/// 已连接时的主题色（青色，与 phantom.svg 渐变同源）
-const connectedPrimaryColor = 0xFF00BDE8;
+/// 已连接时的主题色（青蓝，与 phantom_mono.svg 单色图标同色）
+const connectedPrimaryColor = 0xFF00E8F5;
 
 double getWidgetHeight(num lines) {
   final space = 14.mAp;
