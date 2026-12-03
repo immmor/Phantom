@@ -20,9 +20,14 @@ class ProxiesView extends ConsumerStatefulWidget {
   ConsumerState<ProxiesView> createState() => _ProxiesViewState();
 }
 
-class _ProxiesViewState extends ConsumerState<ProxiesView> {
+class _ProxiesViewState extends ConsumerState<ProxiesView>
+    with SingleTickerProviderStateMixin {
   final GlobalKey<ProxiesTabViewState> _proxiesTabKey = GlobalKey();
   final TextEditingController _searchController = TextEditingController();
+  late final AnimationController _refreshRotateController = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
   bool _isTab = false;
   bool _isSearching = false;
 
@@ -43,7 +48,10 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
             await appController.updateGroups();
           }, tag: LoadingTag.proxies);
         },
-        icon: const Icon(Icons.refresh),
+        icon: RotationTransition(
+          turns: _refreshRotateController,
+          child: const Icon(Icons.refresh),
+        ),
       ),
       if (_isTab)
         IconButton(
@@ -79,6 +87,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
 
   @override
   void dispose() {
+    _refreshRotateController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -202,6 +211,18 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
   @override
   void initState() {
     super.initState();
+    ref.listenManual(
+      loadingProvider(LoadingTag.proxies),
+      (_, isLoading) {
+        if (isLoading) {
+          _refreshRotateController.repeat();
+        } else {
+          _refreshRotateController.stop();
+          _refreshRotateController.value = 0;
+        }
+      },
+      fireImmediately: true,
+    );
     ref.listenManual(
       proxiesStyleSettingProvider.select(
         (state) => state.type == ProxiesType.tab,

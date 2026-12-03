@@ -19,8 +19,8 @@ class SwissBackground extends StatelessWidget {
   const SwissBackground({
     super.key,
     required this.accent,
-    this.alignment = const Alignment(-0.6, 0.55),
-    this.radius = 1.15,
+    this.alignment = Alignment.center,
+    this.radius = 0.75,
     this.glowAlpha = 0.1,
     this.showGrid = true,
   });
@@ -34,8 +34,8 @@ class SwissBackground extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
+              begin: Alignment.bottomRight,
+              end: Alignment.topLeft,
               colors: [
                 accent.withValues(alpha: glowAlpha * 0.42),
                 accent.withValues(alpha: glowAlpha * 0.12),
@@ -45,14 +45,64 @@ class SwissBackground extends StatelessWidget {
             ),
           ),
         ),
+        // 主光晕：用最短边构建真正的圆，避免宽屏下被拉成椭圆
+        Positioned.fill(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final glowSize = constraints.biggest.shortestSide * radius;
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: alignment,
+                          radius: 0.8,
+                          colors: [
+                            accent.withValues(alpha: glowAlpha * 0.28),
+                            Colors.transparent,
+                          ],
+                          stops: const [0.35, 1.0],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: alignment,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: glowSize,
+                        height: glowSize,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            radius: 0.5,
+                            colors: [
+                              accent.withValues(alpha: glowAlpha),
+                              accent.withValues(alpha: glowAlpha * 0.55),
+                              accent.withValues(alpha: glowAlpha * 0.16),
+                              Colors.transparent,
+                            ],
+                            stops: const [0.0, 0.32, 0.65, 1.0],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+        // 次光晕——偏左上做不对称层次
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: RadialGradient(
-                center: alignment,
-                radius: radius,
+                center: const Alignment(-0.5, -0.4),
+                radius: radius * 0.8,
                 colors: [
-                  accent.withValues(alpha: glowAlpha),
+                  accent.withValues(alpha: glowAlpha * 0.4),
                   Colors.transparent,
                 ],
               ),

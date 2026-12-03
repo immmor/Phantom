@@ -62,26 +62,38 @@ class SettingsView extends ConsumerWidget {
   Widget _buildPageHeader(BuildContext context) {
     final outline = context.colorScheme.outline;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'PHANTOM',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 2.6,
-            color: context.colorScheme.onSurface,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '我的账户',
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 2.4,
-            color: context.colorScheme.onSurfaceVariant.opacity60,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'PHANTOM',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2.6,
+                      color: context.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '我的账户',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 2.4,
+                      color: context.colorScheme.onSurfaceVariant.opacity60,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const _RefreshUserCardButton(),
+          ],
         ),
         const SizedBox(height: 16),
         Container(height: 1, color: outline.withValues(alpha: 0.12)),
@@ -119,6 +131,55 @@ class SettingsView extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(height: 1, color: outline.withValues(alpha: 0.1)),
+    );
+  }
+}
+
+class _RefreshUserCardButton extends ConsumerStatefulWidget {
+  const _RefreshUserCardButton();
+
+  @override
+  ConsumerState<_RefreshUserCardButton> createState() =>
+      _RefreshUserCardButtonState();
+}
+
+class _RefreshUserCardButtonState extends ConsumerState<_RefreshUserCardButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _rotateController = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
+  bool _isRefreshing = false;
+
+  Future<void> _handleRefresh() async {
+    if (_isRefreshing) return;
+    setState(() => _isRefreshing = true);
+    _rotateController.repeat();
+    try {
+      await refreshUserCard(ref);
+    } finally {
+      if (!mounted) return;
+      _rotateController.stop();
+      _rotateController.value = 0;
+      setState(() => _isRefreshing = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _rotateController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: _isRefreshing ? null : _handleRefresh,
+      tooltip: '刷新用户信息',
+      icon: RotationTransition(
+        turns: _rotateController,
+        child: const Icon(Icons.refresh),
+      ),
     );
   }
 }

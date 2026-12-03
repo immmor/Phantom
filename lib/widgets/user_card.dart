@@ -265,6 +265,14 @@ Future<void> refreshUserBalance(WidgetRef ref) async {
   }
 }
 
+/// 刷新用户卡片里的全部信息：余额重新请求服务器，其余数据失效后重新读取缓存
+Future<void> refreshUserCard(WidgetRef ref) async {
+  await refreshUserBalance(ref);
+  ref.invalidate(phantomHomeProvider);
+  ref.invalidate(userMessagesProvider);
+  ref.invalidate(lastCheckInDateProvider);
+}
+
 /// 打开充值页面：先生成一次性免密授权码，让充值页自动登录，
 /// Android / iOS / macOS 使用应用内 WebView，其余平台回退外部浏览器。
 Future<void> openPayPage(BuildContext context) async {

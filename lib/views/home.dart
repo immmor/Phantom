@@ -273,9 +273,22 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
   @override
   Widget build(BuildContext context) {
     final isRunning = ref.watch(isStartProvider);
-    final targetAccent = context.colorScheme.primary;
-    _lastAccent ??= targetAccent;
-    _lastRunning ??= isRunning;
+    final primary = context.colorScheme.primary;
+    // 连接态：主色向青绿色偏移，暗示在线状态
+    final targetAccent = isRunning
+        ? Color.lerp(primary, const Color(0xFF2DD4BF), 0.35) ?? primary
+        : primary;
+    // 连接/断开切换也触发背景涟漪
+    if (_lastRunning != null && _lastRunning != isRunning) {
+      _rippleFrom = _lastAccent;
+      _rippleTo = targetAccent;
+      _rippleFromRunning = _lastRunning;
+      _rippleToRunning = isRunning;
+      _rippleOutward = isRunning;
+      _pageRippleController.forward(from: 0);
+    }
+    _lastAccent = targetAccent;
+    _lastRunning = isRunning;
     final fromAccent = _rippleFrom ?? _lastAccent!;
     final toAccent = _rippleTo ?? targetAccent;
     final fromRunning = _rippleFromRunning ?? _lastRunning ?? isRunning;
