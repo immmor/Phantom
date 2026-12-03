@@ -12,7 +12,6 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/widgets/webview_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 final checkInBonusTraffic = ValueNotifier<double>(0.0);
@@ -552,8 +551,6 @@ class UserCardWidget extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        _buildAvatar(context),
-                        const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -562,7 +559,9 @@ class UserCardWidget extends ConsumerWidget {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      _formatUsername(userInfo.username),
+                                      userInfo.username,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium
@@ -659,32 +658,6 @@ class UserCardWidget extends ConsumerWidget {
   static bool _isToday(DateTime date) {
     final now = DateTime.now();
     return date.year == now.year && date.month == now.month && date.day == now.day;
-  }
-
-  static String _formatUsername(String username) {
-    if (username.length <= 6) {
-      return username;
-    }
-    return username.substring(0, 6) + '*';
-  }
-
-  /// 头像：仅 logo，无外圈。
-  static Widget _buildAvatar(BuildContext context) {
-    return SizedBox(
-      width: 52,
-      height: 52,
-      child: Center(
-        child: SvgPicture.asset(
-          'assets/images/phantom.svg',
-          width: 40,
-          height: 40,
-          colorFilter: ColorFilter.mode(
-            context.colorScheme.onSurfaceVariant.opacity60,
-            BlendMode.srcIn,
-          ),
-        ),
-      ),
-    );
   }
 
   static Widget _buildCheckInButton(BuildContext context, WidgetRef ref, bool isTodayChecked) {

@@ -226,8 +226,8 @@ extension StateControllerExt on AppController {
   Config get savableConfig {
     final c = _ref.read(configProvider);
     final primary = c.themeProps.primaryColor;
-    // 仅当当前是连接态青色时才回退，其余情况原样保存（保留用户自定义色）
-    if (primary != connectedPrimaryColor) {
+    // 连接态青色与断网橙色都是临时状态，不写盘；其余情况原样保存（保留用户自定义色）
+    if (primary != connectedPrimaryColor && primary != offlinePrimaryColor) {
       return c;
     }
     return c.copyWith(
@@ -593,7 +593,9 @@ extension SetupControllerExt on AppController {
         // 或已残留青色（旧版本误写盘）时，以默认粉米色兜底
         final current = state.primaryColor;
         _originalPrimaryColor ??=
-            (current == null || current == connectedPrimaryColor)
+            (current == null ||
+                    current == connectedPrimaryColor ||
+                    current == offlinePrimaryColor)
                 ? defaultPrimaryColor
                 : current;
         return state.copyWith(primaryColor: connectedPrimaryColor);

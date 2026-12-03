@@ -105,6 +105,9 @@ const defaultPrimaryColor = 0xFF86BBA4;
 /// 已连接时的主题色（青蓝，与 phantom_mono.svg 单色图标同色）
 const connectedPrimaryColor = 0xFF00E8F5;
 
+/// 已连接但实际没有网络时的主题色（橙色警示）
+const offlinePrimaryColor = 0xFFFF9800;
+
 double getWidgetHeight(num lines) {
   final space = 14.mAp;
   return max(lines * (80.ap + space) - space, 0);

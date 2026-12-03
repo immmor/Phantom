@@ -245,18 +245,34 @@ class AppSidebarContainer extends ConsumerWidget {
               ),
             );
           }
-          return SvgPicture.asset(
-            isStart
-                ? 'assets/images/phantom_mono.svg'
-                : 'assets/images/phantom.svg',
-            width: 34,
-            height: 34,
-            colorFilter: isStart
-                ? null
-                : ColorFilter.mode(
-                    context.colorScheme.onSurfaceVariant.opacity60,
+          return ValueListenableBuilder<bool>(
+            valueListenable: networkOffline,
+            builder: (context, isOffline, _) {
+              if (isStart && isOffline) {
+                return SvgPicture.asset(
+                  'assets/images/phantom_mono.svg',
+                  width: 34,
+                  height: 34,
+                  colorFilter: ColorFilter.mode(
+                    Color(offlinePrimaryColor),
                     BlendMode.srcIn,
                   ),
+                );
+              }
+              return SvgPicture.asset(
+                isStart
+                    ? 'assets/images/phantom_mono.svg'
+                    : 'assets/images/phantom.svg',
+                width: 34,
+                height: 34,
+                colorFilter: isStart
+                    ? null
+                    : ColorFilter.mode(
+                        context.colorScheme.onSurfaceVariant.opacity60,
+                        BlendMode.srcIn,
+                      ),
+              );
+            },
           );
         },
       ),

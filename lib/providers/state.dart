@@ -539,6 +539,14 @@ ColorScheme genColorScheme(
           brightness: brightness,
           dynamicSchemeVariant: vm2.b,
         );
+  // fromSeed 会把橙色压成偏棕的色调，这里直接指定鲜艳的橙色作为主色
+  if (color == null && vm2.a == offlinePrimaryColor) {
+    return scheme.copyWith(
+      primary: Color(offlinePrimaryColor),
+      onPrimary: Colors.white,
+      surfaceTint: Color(offlinePrimaryColor),
+    );
+  }
   // 连接成功（青色主题）时，让整个软件背景呈现明显的青色
   if (color == null && vm2.a == connectedPrimaryColor) {
     if (brightness == Brightness.dark) {

@@ -177,6 +177,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
   Widget build(BuildContext context) {
     return CommonDialog(
       title: '登录',
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -618,9 +618,28 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
     vsync: this,
     duration: const Duration(milliseconds: 650),
   );
+  late final AnimationController _offlineNodController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+  late final AnimationController _offlineGlowController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    networkOffline.addListener(_handleNetworkOfflineChanged);
+  }
+
+  void _handleNetworkOfflineChanged() => setState(() {});
 
   @override
   void dispose() {
+    networkOffline.removeListener(_handleNetworkOfflineChanged);
+    _offlineNodController.dispose();
+    _offlineGlowController.dispose();
     _rippleController.dispose();
     super.dispose();
   }
@@ -654,6 +673,64 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
     );
   }
 
+  Widget _buildOfflineEffect() {
+    const orange = Color(offlinePrimaryColor);
+    return AnimatedBuilder(
+      animation: _offlineGlowController,
+      builder: (_, __) {
+        final t = _offlineGlowController.value;
+        return Container(
+          width: 148,
+          height: 148,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(
+              colors: [
+                orange.withValues(alpha: 0.12 + 0.24 * t),
+                orange.withValues(alpha: 0.04 + 0.08 * t),
+                Colors.transparent,
+              ],
+              stops: const [0.0, 0.55, 1.0],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildOfflineQuestion() {
+    return AnimatedBuilder(
+      animation: _offlineNodController,
+      builder: (_, __) {
+        final t = _offlineNodController.value;
+        return Opacity(
+          opacity: 0.35 + 0.65 * math.sin(t * math.pi),
+          child: Transform.translate(
+            offset: Offset(0, -5 * math.sin(t * math.pi)),
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: const BoxDecoration(
+                color: Color(offlinePrimaryColor),
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: Text(
+                  '?',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(isStartProvider, (_, __) => _playRipple());
@@ -661,7 +738,28 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
     final isStart = ref.watch(isStartProvider);
     final coreStatus = ref.watch(coreStatusProvider);
     final isConnecting = coreStatus == CoreStatus.connecting;
+    final isOffline = isStart && networkOffline.value;
     final accent = widget.accent;
+
+    if (isOffline) {
+      if (!_offlineNodController.isAnimating) {
+        _offlineNodController.repeat(reverse: true);
+      }
+      if (!_offlineGlowController.isAnimating) {
+        _offlineGlowController.repeat(reverse: true);
+      }
+    } else {
+      if (_offlineNodController.isAnimating ||
+          _offlineNodController.value != 0) {
+        _offlineNodController.stop();
+        _offlineNodController.value = 0;
+      }
+      if (_offlineGlowController.isAnimating ||
+          _offlineGlowController.value != 0) {
+        _offlineGlowController.stop();
+        _offlineGlowController.value = 0;
+      }
+    }
 
     return GestureDetector(
       onTap: isConnecting ? null : widget.onTap,
@@ -678,61 +776,98 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
               alignment: Alignment.center,
               children: [
                 _buildRipple(),
+                if (isOffline) _buildOfflineEffect(),
                 KeyedSubtree(
                   key: globalState.homeLogoKey,
                   child: const SizedBox(width: 88, height: 88),
                 ),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 600),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  layoutBuilder: (currentChild, previousChildren) {
-                    return Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        ...previousChildren,
-                        if (currentChild != null) currentChild,
-                      ],
-                    );
-                  },
-                  transitionBuilder: (child, animation) {
-                    return FadeTransition(
-                      opacity: animation,
-                      child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.92, end: 1).animate(
-                          animation,
+                if (isOffline)
+                  Positioned(
+                    right: 50,
+                    top: 50,
+                    child: _buildOfflineQuestion(),
+                  ),
+                AnimatedBuilder(
+                  animation: _offlineNodController,
+                  builder: (context, child) {
+                    final t = _offlineNodController.value;
+                    final swing = math.sin(t * math.pi * 2);
+                    final perspective = Matrix4.identity()
+                      ..setEntry(3, 2, 0.0018)
+                      ..rotateY(0.55 * swing)
+                      ..rotateX(0.12 * math.sin(t * math.pi));
+                    return Transform.translate(
+                      offset: Offset(0, -5 * math.sin(t * math.pi)),
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: perspective,
+                        child: Transform.rotate(
+                          angle: 0.14 * swing,
+                          child: child,
                         ),
-                        child: child,
                       ),
                     );
                   },
-                  child: isConnecting
-                      ? SizedBox(
-                          key: const ValueKey('connecting'),
-                          width: 72,
-                          height: 72,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.6,
-                            valueColor: AlwaysStoppedAnimation<Color>(accent),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 600),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (currentChild, previousChildren) {
+                      return Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          ...previousChildren,
+                          if (currentChild != null) currentChild,
+                        ],
+                      );
+                    },
+                    transitionBuilder: (child, animation) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.92, end: 1).animate(
+                            animation,
                           ),
-                        )
-                      : isStart
-                      ? SvgPicture.asset(
-                          key: const ValueKey('connected'),
-                          'assets/images/phantom_mono.svg',
-                          width: 88,
-                          height: 88,
-                        )
-                      : SvgPicture.asset(
-                          key: const ValueKey('idle'),
-                          'assets/images/phantom.svg',
-                          width: 88,
-                          height: 88,
-                          colorFilter: ColorFilter.mode(
-                            context.colorScheme.onSurfaceVariant.opacity60,
-                            BlendMode.srcIn,
-                          ),
+                          child: child,
                         ),
+                      );
+                    },
+                    child: isConnecting
+                        ? SizedBox(
+                            key: const ValueKey('connecting'),
+                            width: 72,
+                            height: 72,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.6,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                accent,
+                              ),
+                            ),
+                          )
+                        : isStart
+                        ? SvgPicture.asset(
+                            key: const ValueKey('connected'),
+                            'assets/images/phantom_mono.svg',
+                            width: 88,
+                            height: 88,
+                            colorFilter: isOffline
+                                ? ColorFilter.mode(
+                                    Color(offlinePrimaryColor),
+                                    BlendMode.srcIn,
+                                  )
+                                : null,
+                          )
+                        : SvgPicture.asset(
+                            key: const ValueKey('idle'),
+                            'assets/images/phantom.svg',
+                            width: 88,
+                            height: 88,
+                            colorFilter: ColorFilter.mode(
+                              context.colorScheme.onSurfaceVariant.opacity60,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                  ),
                 ),
               ],
             ),
@@ -742,3 +877,4 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
     );
   }
 }
+

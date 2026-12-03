@@ -5,6 +5,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -318,6 +319,9 @@ class IsUpdating extends _$IsUpdating with AutoDisposeNotifierMixin {
   }
 }
 
+/// 联网检测失败：连接中但实际没有网络时置为 true
+final ValueNotifier<bool> networkOffline = ValueNotifier<bool>(false);
+
 @Riverpod(keepAlive: true)
 class NetworkDetection extends _$NetworkDetection
     with AutoDisposeNotifierMixin {
@@ -336,6 +340,17 @@ class NetworkDetection extends _$NetworkDetection
     }, duration: commonDuration);
   }
 
+  /// 离线状态同时切换主题色：连接中断网=橙色，恢复=连接青蓝
+  void _setOffline(bool value) {
+    networkOffline.value = value;
+    if (!ref.read(isStartProvider)) return;
+    ref.read(themeSettingProvider.notifier).update(
+      (state) => state.copyWith(
+        primaryColor: value ? offlinePrimaryColor : connectedPrimaryColor,
+      ),
+    );
+  }
+
   Future<void> _checkIp() async {
     final isInit = ref.read(initProvider);
     if (!isInit) {
@@ -352,18 +367,22 @@ class NetworkDetection extends _$NetworkDetection
     _cancelToken = CancelToken();
     commonPrint.log('checkIp start');
     state = state.copyWith(isLoading: true, ipInfo: null);
+    _setOffline(false);
     _preIsStart = isStart;
     final res = await request.checkIp(cancelToken: _cancelToken);
     commonPrint.log('checkIp res: $res');
     if (res.isError && runTime > _startMillisecondsEpoch) {
       state = state.copyWith(isLoading: true, ipInfo: null);
+      _setOffline(true);
       return;
     }
     final ipInfo = res.data;
     if (ipInfo == null) {
+      _setOffline(true);
       return;
     }
     state = state.copyWith(isLoading: false, ipInfo: ipInfo);
+    _setOffline(false);
   }
 }
 
