@@ -81,6 +81,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
         await preferences.setLastLoginTime(DateTime.now());
         await preferences.setUsername(username);
         await preferences.setVToken(vToken);
+        await preferences.setPToken(pToken);
         await preferences.setVExpireDate(vExpireDate);
         await syncVipStartDate(
           vExpireDate == null ? null : DateTime.tryParse(vExpireDate),

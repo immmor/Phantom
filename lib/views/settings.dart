@@ -427,6 +427,7 @@ class _LoginItem extends ConsumerWidget {
         await appController.updateStatus(false);
       }
       await preferences.setLastLoginTime(DateTime(2000));
+      await preferences.setPToken(null);
       await preferences.setUsername(null);
       await preferences.setVToken(null);
       await preferences.setVExpireDate(null);

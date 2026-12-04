@@ -159,6 +159,22 @@ class Preferences {
     }
   }
 
+  Future<String?> getPToken() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getString(await _accountKey('pToken'));
+  }
+
+  Future<void> setPToken(String? token) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    if (preferences == null) return;
+    final key = await _accountKey('pToken');
+    if (token != null) {
+      await preferences.setString(key, token);
+    } else {
+      await preferences.remove(key);
+    }
+  }
+
   Future<String?> getVExpireDate() async {
     final preferences = await sharedPreferencesCompleter.future;
     return preferences?.getString('vExpireDate');

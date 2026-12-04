@@ -45,9 +45,15 @@ Future<String?> _renewVip(int duration) async {
         },
       );
     final price = await getVipPrice(duration);
+    final pToken = await preferences.getPToken();
     final res = await dio.put(
       'https://api.immmor.com/api/open-vip',
-      data: {'username': username, 'duration': duration, 'price': price},
+      data: {
+        'username': username,
+        'duration': duration,
+        'price': price,
+        if (pToken != null) 'p_token': pToken,
+      },
     );
     if (res.data['code'] == 200) {
       final data = res.data['data'];
@@ -61,6 +67,13 @@ Future<String?> _renewVip(int duration) async {
       return null;
     }
     return res.data['msg'] ?? '续费失败';
+  } on DioException catch (e) {
+    final data = e.response?.data;
+    if (data is Map) {
+      final msg = data['msg'] ?? data['message'];
+      if (msg != null) return msg.toString();
+    }
+    return '网络错误';
   } catch (e) {
     return '网络错误';
   }
