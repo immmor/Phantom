@@ -8,7 +8,6 @@ import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import 'theme.dart';
 
@@ -81,7 +80,7 @@ class SettingsView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '我的账户',
+                    appLocalizations.accountBrand,
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
@@ -175,7 +174,7 @@ class _RefreshUserCardButtonState extends ConsumerState<_RefreshUserCardButton>
   Widget build(BuildContext context) {
     return IconButton(
       onPressed: _isRefreshing ? null : _handleRefresh,
-      tooltip: '刷新用户信息',
+      tooltip: appLocalizations.refreshUserInfo,
       icon: RotationTransition(
         turns: _rotateController,
         child: const Icon(Icons.refresh),
@@ -187,27 +186,28 @@ class _RefreshUserCardButtonState extends ConsumerState<_RefreshUserCardButton>
 class _LocaleItem extends ConsumerWidget {
   const _LocaleItem();
 
-  String _getLocaleString(Locale? locale) {
-    if (locale == null) return appLocalizations.defaultText;
-    return Intl.message(locale.toString());
-  }
+  String _getLocaleString(Locale? locale) => appLocalizations.localeName(
+        (locale ?? const Locale('zh', 'CN')).toString(),
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ref.watch(
       appSettingProvider.select((state) => state.locale),
     );
-    final currentLocale = utils.getLocaleForString(locale);
+    final currentLocale =
+        utils.getLocaleForString(locale) ?? Localizations.localeOf(context);
     return ListItem<Locale?>.options(
       leading: const Icon(Icons.language_outlined),
       title: Text(context.appLocalizations.language),
       delegate: OptionsDelegate(
         title: context.appLocalizations.language,
-        options: [null, ...AppLocalizations.delegate.supportedLocales],
+        options: AppLocalizations.delegate.supportedLocales,
         onChanged: (Locale? locale) {
+          if (locale == null) return;
           ref
               .read(appSettingProvider.notifier)
-              .update((state) => state.copyWith(locale: locale?.toString()));
+              .update((state) => state.copyWith(locale: locale.toString()));
         },
         textBuilder: (locale) => _getLocaleString(locale),
         value: currentLocale,
@@ -249,7 +249,7 @@ class _ClearCacheItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return ListItem(
       leading: const Icon(Icons.cleaning_services),
-      title: const Text('清除缓存'),
+      title: Text(appLocalizations.clearCache),
       onTap: () => _showClearCacheDialog(context, ref),
     );
   }
@@ -262,14 +262,14 @@ class _ClearCacheItem extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('清除缓存'),
+        title: Text(appLocalizations.clearCache),
         content: SizedBox(
           width: double.maxFinite,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('当前缓存内容：'),
+              Text(appLocalizations.currentCache),
               const SizedBox(height: 12),
               ...cacheInfo.map((info) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -282,8 +282,8 @@ class _ClearCacheItem extends ConsumerWidget {
                 ),
               )),
               const SizedBox(height: 16),
-              const Text(
-                '清除缓存不会删除您的配置和账户数据。',
+              Text(
+                appLocalizations.clearCacheDesc,
                 style: TextStyle(fontSize: 12, color: Colors.orange),
               ),
             ],
@@ -292,14 +292,14 @@ class _ClearCacheItem extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('取消'),
+            child: Text(appLocalizations.cancel),
           ),
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();
               _handleClearCache(context, ref);
             },
-            child: const Text('确定清除'),
+            child: Text(appLocalizations.confirmClear),
           ),
         ],
       ),
@@ -314,28 +314,28 @@ class _ClearCacheItem extends ConsumerWidget {
     
     return [
       {
-        'label': '累计上传流量',
+        'label': appLocalizations.uploadTraffic,
         'value': (cachedUp / 1024 / 1024).toStringAsFixed(2) + ' MB',
       },
       {
-        'label': '累计下载流量',
+        'label': appLocalizations.downloadTraffic,
         'value': (cachedDown / 1024 / 1024).toStringAsFixed(2) + ' MB',
       },
       {
-        'label': '总流量',
+        'label': appLocalizations.totalTraffic,
         'value': ((cachedUp + cachedDown) / 1024 / 1024).toStringAsFixed(2) + ' MB',
       },
       {
-        'label': '上次登录时间',
+        'label': appLocalizations.lastLoginTime,
         'value': lastLoginTime != null 
             ? '${lastLoginTime.year}-${lastLoginTime.month.toString().padLeft(2, '0')}-${lastLoginTime.day.toString().padLeft(2, '0')}'
-            : '无',
+            : appLocalizations.none,
       },
       {
-        'label': '上次签到时间',
+        'label': appLocalizations.lastCheckInTime,
         'value': lastCheckInDate != null
             ? '${lastCheckInDate.year}-${lastCheckInDate.month.toString().padLeft(2, '0')}-${lastCheckInDate.day.toString().padLeft(2, '0')}'
-            : '无',
+            : appLocalizations.none,
       },
     ];
   }
@@ -360,8 +360,8 @@ class _ClearCacheItem extends ConsumerWidget {
     
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('缓存已清除'),
+        SnackBar(
+          content: Text(appLocalizations.cacheCleared),
           duration: Duration(seconds: 2),
         ),
       );
@@ -388,13 +388,14 @@ class _LoginItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final phantomHomeAsync = ref.watch(phantomHomeProvider);
+    final l10n = context.appLocalizations;
 
     return phantomHomeAsync.when(
       data: (userInfo) {
         if (userInfo == null) {
           return ListItem(
             leading: const Icon(Icons.login),
-            title: const Text('登录'),
+            title: Text(l10n.login),
             onTap: () => showDialog(
               context: context,
               builder: (_) => const LoginDialog(),
@@ -403,7 +404,7 @@ class _LoginItem extends ConsumerWidget {
         }
         return ListItem(
           leading: const Icon(Icons.logout),
-          title: const Text('退出登录'),
+          title: Text(l10n.logout),
           onTap: () => _handleLogout(context, ref),
         );
       },
@@ -413,11 +414,12 @@ class _LoginItem extends ConsumerWidget {
   }
 
   Future<void> _handleLogout(BuildContext context, WidgetRef ref) async {
+    final l10n = context.appLocalizations;
     final confirm = await globalState.showMessage(
-      title: '确认退出',
-      message: const TextSpan(text: '确定要退出登录吗？'),
-      confirmText: '退出',
-      cancelText: '取消',
+      title: l10n.confirmLogoutTitle,
+      message: TextSpan(text: l10n.confirmLogoutBody),
+      confirmText: l10n.logoutButton,
+      cancelText: l10n.cancel,
     );
     if (confirm == true) {
       // 退出登录时先断开当前连接

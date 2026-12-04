@@ -107,7 +107,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
         ),
         const SizedBox(height: 4),
         Text(
-          '代理节点',
+          appLocalizations.proxiesBrand,
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w600,

@@ -1,3 +1,236 @@
 import 'package:fl_clash/l10n/l10n.dart';
+import 'package:intl/intl.dart';
 
 final appLocalizations = AppLocalizations.current;
+
+/// 尚未进入 ARB 的文案，顺序：[zh, en, ja, ru, ko, es, vi, ar]
+const _extra = <String, List<String>>{
+  'needLogin': ['请先登录再使用连接功能', 'Please log in before connecting', '接続する前にログインしてください', 'Войдите перед подключением', '연결하기 전에 로그인하세요', 'Inicia sesión antes de conectarte', 'Vui lòng đăng nhập trước khi kết nối', 'سجّل الدخول قبل الاتصال'],
+  'goLogin': ['去登录', 'Log in', 'ログインする', 'Войти', '로그인하기', 'Iniciar sesión', 'Đăng nhập', 'تسجيل الدخول'],
+  'secureNetwork': ['安全网络', 'Secure network', 'セキュアネットワーク', 'Безопасная сеть', '안전한 네트워크', 'Red segura', 'Mạng an toàn', 'شبكة آمنة'],
+  'notConnected': ['未连接', 'Disconnected', '未接続', 'Не подключено', '연결 끊김', 'Desconectado', 'Chưa kết nối', 'غير متصل'],
+  'proxiesBrand': ['代理节点', 'Proxies', 'プロキシノード', 'Прокси-узлы', '프록시 노드', 'Proxies', 'Nút proxy', 'الخوادم الوكيلة'],
+  'accountBrand': ['我的账户', 'My account', 'マイアカウント', 'Мой аккаунт', '내 계정', 'Mi cuenta', 'Tài khoản của tôi', 'حسابي'],
+  'refreshUserInfo': ['刷新用户信息', 'Refresh user info', 'ユーザー情報を更新', 'Обновить данные пользователя', '사용자 정보 새로고침', 'Actualizar datos del usuario', 'Làm mới thông tin người dùng', 'تحديث بيانات المستخدم'],
+  'clearCache': ['清除缓存', 'Clear cache', 'キャッシュを消去', 'Очистить кэш', '캐시 지우기', 'Borrar caché', 'Xóa bộ nhớ đệm', 'مسح الذاكرة المؤقتة'],
+  'currentCache': ['当前缓存内容：', 'Current cache:', '現在のキャッシュ：', 'Текущий кэш:', '현재 캐시:', 'Caché actual:', 'Bộ nhớ đệm hiện tại:', 'الذاكرة المؤقتة الحالية:'],
+  'clearCacheDesc': ['清除缓存不会删除您的配置和账户数据。', 'Clearing the cache will not delete your configuration or account data.', 'キャッシュを消去しても設定やアカウントデータは削除されません。', 'Очистка кэша не удалит ваши настройки или данные аккаунта.', '캐시를 지워도 설정이나 계정 데이터는 삭제되지 않습니다.', 'Borrar la caché no eliminará su configuración ni los datos de la cuenta.', 'Xóa bộ nhớ đệm sẽ không xóa cấu hình hoặc dữ liệu tài khoản của bạn.', 'مسح الذاكرة المؤقتة لن يحذف إعداداتك أو بيانات حسابك.'],
+  'confirmClear': ['确定清除', 'Clear', '消去する', 'Очистить', '지우기', 'Borrar', 'Xóa', 'مسح'],
+  'cacheCleared': ['缓存已清除', 'Cache cleared', 'キャッシュを消去しました', 'Кэш очищен', '캐시를 지웠습니다', 'Caché borrada', 'Đã xóa bộ nhớ đệm', 'تم مسح الذاكرة المؤقتة'],
+  'uploadTraffic': ['累计上传流量', 'Total uploaded', '累計アップロード', 'Всего загружено', '누적 업로드', 'Total subido', 'Tổng đã tải lên', 'إجمالي الرفع'],
+  'downloadTraffic': ['累计下载流量', 'Total downloaded', '累計ダウンロード', 'Всего скачано', '누적 다운로드', 'Total descargado', 'Tổng đã tải xuống', 'إجمالي التنزيل'],
+  'totalTraffic': ['总流量', 'Total traffic', '総トラフィック', 'Общий трафик', '총 트래픽', 'Tráfico total', 'Tổng lưu lượng', 'إجمالي البيانات'],
+  'lastLoginTime': ['上次登录时间', 'Last login', '最終ログイン', 'Последний вход', '마지막 로그인', 'Último inicio de sesión', 'Lần đăng nhập trước', 'آخر تسجيل دخول'],
+  'lastCheckInTime': ['上次签到时间', 'Last check-in', '最終チェックイン', 'Последняя отметка', '마지막 체크인', 'Último check-in', 'Lần điểm danh trước', 'آخر تسجيل حضور'],
+  'login': ['登录', 'Log in', 'ログイン', 'Войти', '로그인', 'Iniciar sesión', 'Đăng nhập', 'تسجيل الدخول'],
+  'logout': ['退出登录', 'Log out', 'ログアウト', 'Выйти', '로그아웃', 'Cerrar sesión', 'Đăng xuất', 'تسجيل الخروج'],
+  'confirmLogoutTitle': ['确认退出', 'Confirm logout', 'ログアウトの確認', 'Подтверждение выхода', '로그아웃 확인', 'Confirmar cierre de sesión', 'Xác nhận đăng xuất', 'تأكيد تسجيل الخروج'],
+  'confirmLogoutBody': ['确定要退出登录吗？', 'Are you sure you want to log out?', 'ログアウトしてもよろしいですか？', 'Вы уверены, что хотите выйти?', '로그아웃하시겠습니까?', '¿Seguro que quieres cerrar sesión?', 'Bạn có chắc muốn đăng xuất không?', 'هل أنت متأكد من تسجيل الخروج؟'],
+  'logoutButton': ['退出', 'Log out', 'ログアウト', 'Выйти', '로그아웃', 'Salir', 'Thoát', 'خروج'],
+  'notLoggedIn': ['未登录', 'Not logged in', '未ログイン', 'Не вошли', '로그인하지 않음', 'Sesión no iniciada', 'Chưa đăng nhập', 'غير مسجل الدخول'],
+  'userNotLoggedIn': ['用户未登录', 'User not logged in', 'ユーザーがログインしていません', 'Пользователь не вошёл', '사용자가 로그인하지 않았습니다', 'El usuario no ha iniciado sesión', 'Người dùng chưa đăng nhập', 'المستخدم غير مسجل الدخول'],
+  'renewFailed': ['续费失败', 'Renewal failed', '更新に失敗しました', 'Не удалось продлить', '갱신 실패', 'Error al renovar', 'Gia hạn thất bại', 'فشل التجديد'],
+  'networkError': ['网络错误', 'Network error', 'ネットワークエラー', 'Ошибка сети', '네트워크 오류', 'Error de red', 'Lỗi mạng', 'خطأ في الشبكة'],
+  'recharge': ['充值', 'Recharge', 'チャージ', 'Пополнить', '충전', 'Recargar', 'Nạp tiền', 'شحن'],
+  'confirmRenew': ['确认续费', 'Confirm renewal', '更新を確認', 'Подтвердить продление', '갱신 확인', 'Confirmar renovación', 'Xác nhận gia hạn', 'تأكيد التجديد'],
+  'renewConfirm': ['确定要{action}{plan}吗？', 'Are you sure you want to {action} {plan}?', '{plan}を{action}してもよろしいですか？', 'Вы уверены, что хотите {action} {plan}?', '{plan}을 {action}하시겠습니까?', '¿Seguro que quieres {action} {plan}?', 'Bạn có chắc muốn {action} {plan} không?', 'هل أنت متأكد من {action} {plan}؟'],
+  'activate': ['开通', 'Activate', '有効化', 'Активировать', '활성화', 'Activar', 'Kích hoạt', 'تفعيل'],
+  'annual': ['年付', 'Annual', '年払い', 'Годовой', '연간', 'Anual', 'Hàng năm', 'سنوي'],
+  'monthly': ['月付', 'Monthly', '月払い', 'Месячный', '월간', 'Mensual', 'Hàng tháng', 'شهري'],
+  'renewSuccess': ['续费成功', 'Renewal successful', '更新しました', 'Продлено', '갱신 완료', 'Renovación completada', 'Gia hạn thành công', 'تم التجديد'],
+  'activateSuccess': ['开通成功', 'Activated', '有効化しました', 'Активировано', '활성화 완료', 'Activado', 'Đã kích hoạt', 'تم التفعيل'],
+  'normal': ['普通', 'Standard', '一般', 'Обычный', '일반', 'Estándar', 'Thường', 'عادي'],
+  'checkIn': ['签到', 'Check in', 'チェックイン', 'Отметиться', '체크인', 'Check-in', 'Điểm danh', 'تسجيل الحضور'],
+  'checkedIn': ['已签到', 'Checked in', 'チェックイン済み', 'Отмечено', '체크인 완료', 'Ya registrado', 'Đã điểm danh', 'تم تسجيل الحضور'],
+  'checkInLaterFailed': ['签到失败，请稍后重试', 'Check-in failed, please try again later', 'チェックインに失敗しました。しばらくしてから再試行してください', 'Не удалось отметиться, попробуйте позже', '체크인 실패, 나중에 다시 시도하세요', 'Error en el check-in, inténtalo más tarde', 'Điểm danh thất bại, vui lòng thử lại sau', 'فشل تسجيل الحضور، يُرجى المحاولة لاحقًا'],
+  'checkInSuccess': ['签到成功，免费节点已更新', 'Check-in successful, free nodes updated', 'チェックイン成功、無料ノードを更新しました', 'Отметка выполнена, бесплатные узлы обновлены', '체크인 완료, 무료 노드가 업데이트되었습니다', 'Check-in correcto, nodos gratuitos actualizados', 'Điểm danh thành công, các nút miễn phí đã được cập nhật', 'تم تسجيل الحضور، تم تحديث العقد المجانية'],
+  'checkInNetworkFailed': ['签到失败，请检查网络后重试', 'Check-in failed, check your network and try again', 'チェックインに失敗しました。ネットワークを確認して再試行してください', 'Не удалось отметиться, проверьте сеть и попробуйте снова', '체크인 실패, 네트워크를 확인하고 다시 시도하세요', 'Error en el check-in, revisa tu red e inténtalo de nuevo', 'Điểm danh thất bại, hãy kiểm tra mạng và thử lại', 'فشل تسجيل الحضور، تحقق من الشبكة وأعد المحاولة'],
+  'free': ['免费', 'Free', '無料', 'Бесплатно', '무료', 'Gratis', 'Miễn phí', 'مجاني'],
+  'messageNotice': ['消息通知', 'Notifications', 'お知らせ', 'Уведомления', '알림', 'Notificaciones', 'Thông báo', 'الإشعارات'],
+  'noMessages': ['暂无消息', 'No messages', 'お知らせはありません', 'Нет сообщений', '알림이 없습니다', 'No hay mensajes', 'Không có thông báo', 'لا توجد رسائل'],
+  'loadFailed': ['加载失败：', 'Load failed: ', '読み込みに失敗：', 'Ошибка загрузки: ', '불러오기 실패: ', 'Error al cargar: ', 'Tải thất bại: ', 'فشل التحميل: '],
+  'traffic': ['流量', 'Traffic', 'トラフィック', 'Трафик', '트래픽', 'Tráfico', 'Lưu lượng', 'البيانات'],
+  'renew': ['续费', 'Renew', '更新', 'Продлить', '갱신', 'Renovar', 'Gia hạn', 'تجديد'],
+  'vipMember': ['VIP 会员', 'VIP member', 'VIP会員', 'VIP-участник', 'VIP 회원', 'Miembro VIP', 'Thành viên VIP', 'عضو VIP'],
+  'normalUser': ['普通用户', 'Standard user', '一般ユーザー', 'Обычный пользователь', '일반 사용자', 'Usuario estándar', 'Người dùng thường', 'مستخدم عادي'],
+  'balance': ['余额', 'Balance', '残高', 'Баланс', '잔액', 'Saldo', 'Số dư', 'الرصيد'],
+  'vipRemaining': ['VIP 剩余', 'VIP remaining', 'VIP残り', 'Остаток VIP', 'VIP 남은 기간', 'VIP restante', 'VIP còn lại', 'المتبقي من VIP'],
+  'vip': ['VIP', 'VIP', 'VIP', 'VIP', 'VIP', 'VIP', 'VIP', 'VIP'],
+  'deviceInfo': ['设备信息', 'Device info', 'デバイス情報', 'Информация об устройстве', '기기 정보', 'Información del dispositivo', 'Thông tin thiết bị', 'معلومات الجهاز'],
+  'deviceInfoFailed': ['获取设备信息失败：', 'Failed to get device info: ', 'デバイス情報の取得に失敗：', 'Не удалось получить информацию об устройстве: ', '기기 정보를 가져오지 못했습니다: ', 'Error al obtener información del dispositivo: ', 'Lấy thông tin thiết bị thất bại: ', 'فشل في الحصول على معلومات الجهاز: '],
+
+  // 设备信息字段标签
+  '系统': ['系统', 'System', 'システム', 'Система', '시스템', 'Sistema', 'Hệ thống', 'النظام'],
+  'SDK': ['SDK', 'SDK', 'SDK', 'SDK', 'SDK', 'SDK', 'SDK', 'SDK'],
+  '系统版本': ['系统版本', 'OS version', 'OSバージョン', 'Версия ОС', 'OS 버전', 'Versión del SO', 'Phiên bản hệ điều hành', 'إصدار النظام'],
+  '安全补丁': ['安全补丁', 'Security patch', 'セキュリティパッチ', 'Патч безопасности', '보안 패치', 'Parche de seguridad', 'Bản vá bảo mật', 'تصحيح أمني'],
+  'Codename': ['Codename', 'Codename', 'Codename', 'Codename', 'Codename', 'Codename', 'Codename', 'Codename'],
+  'Incremental': ['Incremental', 'Incremental', 'Incremental', 'Incremental', 'Incremental', 'Incremental', 'Incremental', 'Incremental'],
+  'BaseOS': ['BaseOS', 'BaseOS', 'BaseOS', 'BaseOS', 'BaseOS', 'BaseOS', 'BaseOS', 'BaseOS'],
+  '设备型号': ['设备型号', 'Model', 'モデル', 'Модель', '기기 모델', 'Modelo', 'Mẫu thiết bị', 'طراز الجهاز'],
+  '品牌': ['品牌', 'Brand', 'ブランド', 'Бренд', '브랜드', 'Marca', 'Thương hiệu', 'العلامة التجارية'],
+  '制造商': ['制造商', 'Manufacturer', 'メーカー', 'Производитель', '제조사', 'Fabricante', 'Nhà sản xuất', 'الشركة المصنعة'],
+  '硬件': ['硬件', 'Hardware', 'ハードウェア', 'Оборудование', '하드웨어', 'Hardware', 'Phần cứng', 'الأجهزة'],
+  '产品': ['产品', 'Product', '製品', 'Продукт', '제품', 'Producto', 'Sản phẩm', 'المنتج'],
+  '设备': ['设备', 'Device', 'デバイス', 'Устройство', '기기', 'Dispositivo', 'Thiết bị', 'الجهاز'],
+  '设备名称': ['设备名称', 'Device name', 'デバイス名', 'Имя устройства', '기기 이름', 'Nombre del dispositivo', 'Tên thiết bị', 'اسم الجهاز'],
+  '主板': ['主板', 'Board', 'マザーボード', 'Материнская плата', '메인보드', 'Placa base', 'Bo mạch chủ', 'اللوحة الأم'],
+  'Bootloader': ['Bootloader', 'Bootloader', 'Bootloader', 'Bootloader', 'Bootloader', 'Bootloader', 'Bootloader', 'Bootloader'],
+  'Android ID': ['Android ID', 'Android ID', 'Android ID', 'Android ID', 'Android ID', 'Android ID', 'Android ID', 'Android ID'],
+  '指纹': ['指纹', 'Fingerprint', 'フィンガープリント', 'Отпечаток', '지문', 'Huella digital', 'Vân tay', 'البصمة'],
+  '支持的ABI': ['支持的ABI', 'Supported ABIs', 'サポートABI', 'Поддерживаемые ABI', '지원 ABI', 'ABI compatibles', 'ABI được hỗ trợ', 'واجهات ABI المدعومة'],
+  '32位ABI': ['32位ABI', '32-bit ABIs', '32ビットABI', '32-битные ABI', '32비트 ABI', 'ABI de 32 bits', 'ABI 32-bit', 'واجهات ABI 32 بت'],
+  '64位ABI': ['64位ABI', '64-bit ABIs', '64ビットABI', '64-битные ABI', '64비트 ABI', 'ABI de 64 bits', 'ABI 64-bit', 'واجهات ABI 64 بت'],
+  '物理设备': ['物理设备', 'Physical device', '物理デバイス', 'Физическое устройство', '물리 기기', 'Dispositivo físico', 'Thiết bị vật lý', 'جهاز فعلي'],
+  '低内存设备': ['低内存设备', 'Low RAM device', '低メモリ端末', 'Устройство с малым ОЗУ', '저메모리 기기', 'Dispositivo con poca RAM', 'Thiết bị RAM thấp', 'جهاز ذو ذاكرة منخفضة'],
+  'Type': ['Type', 'Type', 'Type', 'Type', 'Type', 'Type', 'Type', 'Type'],
+  '主机': ['主机', 'Host', 'ホスト', 'Хост', '호스트', 'Host', 'Máy chủ', 'المضيف'],
+  '显示': ['显示', 'Display', 'ディスプレイ', 'Дисплей', '디스플레이', 'Pantalla', 'Màn hình', 'الشاشة'],
+  '标签': ['标签', 'Tags', 'タグ', 'Метки', '태그', 'Etiquetas', 'Thẻ', 'الوسوم'],
+  '总磁盘': ['总磁盘', 'Total disk', '総ディスク', 'Всего на диске', '총 디스크', 'Disco total', 'Tổng dung lượng đĩa', 'إجمالي القرص'],
+  '可用磁盘': ['可用磁盘', 'Free disk', '空きディスク', 'Свободно на диске', '사용 가능 디스크', 'Disco libre', 'Dung lượng trống', 'المساحة المتاحة'],
+  '物理内存': ['物理内存', 'Physical RAM', '物理メモリ', 'Физическая память', '물리 메모리', 'RAM física', 'RAM vật lý', 'الذاكرة الفعلية'],
+  '可用内存': ['可用内存', 'Available RAM', '空きメモリ', 'Доступная память', '사용 가능 메모리', 'RAM disponible', 'RAM khả dụng', 'الذاكرة المتاحة'],
+  '系统名称': ['系统名称', 'OS name', 'OS名', 'Название ОС', 'OS 이름', 'Nombre del SO', 'Tên hệ điều hành', 'اسم النظام'],
+  '标识符': ['标识符', 'Identifier', '識別子', 'Идентификатор', '식별자', 'Identificador', 'Định danh', 'المعرّف'],
+  '机器标识': ['机器标识', 'Machine ID', 'マシンID', 'Идентификатор машины', '머신 ID', 'ID de máquina', 'ID máy', 'معرّف الجهاز'],
+  '节点': ['节点', 'Node', 'ノード', 'Узел', '노드', 'Nodo', 'Nút', 'العقدة'],
+  '发布版本': ['发布版本', 'Release', 'リリース', 'Релиз', '릴리스', 'Versión de lanzamiento', 'Bản phát hành', 'الإصدار'],
+  '系统类型': ['系统类型', 'OS type', 'OSタイプ', 'Тип ОС', 'OS 유형', 'Tipo de SO', 'Loại hệ điều hành', 'نوع النظام'],
+  '版本号': ['版本号', 'Version', 'バージョン', 'Версия', '버전', 'Versión', 'Phiên bản', 'الإصدار'],
+  '系统发布': ['系统发布', 'OS release', 'OSリリース', 'Выпуск ОС', 'OS 릴리스', 'Versión del SO', 'Bản phát hành hệ điều hành', 'إصدار النظام'],
+  '内核版本': ['内核版本', 'Kernel version', 'カーネルバージョン', 'Версия ядра', '커널 버전', 'Versión del kernel', 'Phiên bản kernel', 'إصدار النواة'],
+  '电脑名称': ['电脑名称', 'Computer name', 'コンピューター名', 'Имя компьютера', '컴퓨터 이름', 'Nombre del equipo', 'Tên máy tính', 'اسم الكمبيوتر'],
+  '主机名': ['主机名', 'Host name', 'ホスト名', 'Имя хоста', '호스트 이름', 'Nombre de host', 'Tên máy chủ', 'اسم المضيف'],
+  '架构': ['架构', 'Architecture', 'アーキテクチャ', 'Архитектура', '아키텍처', 'Arquitectura', 'Kiến trúc', 'البنية'],
+  '型号': ['型号', 'Model', 'モデル', 'Модель', '모델', 'Modelo', 'Mẫu', 'الطراز'],
+  '型号名称': ['型号名称', 'Model name', 'モデル名', 'Название модели', '모델 이름', 'Nombre del modelo', 'Tên mẫu', 'اسم الطراز'],
+  '活动CPU': ['活动CPU', 'Active CPUs', 'アクティブCPU', 'Активные CPU', '활성 CPU', 'CPU activos', 'CPU hoạt động', 'وحدات CPU النشطة'],
+  'CPU频率': ['CPU频率', 'CPU frequency', 'CPU周波数', 'Частота CPU', 'CPU 주파수', 'Frecuencia de CPU', 'Tần số CPU', 'تردد المعالج'],
+  '内存': ['内存', 'Memory', 'メモリ', 'Память', '메모리', 'Memoria', 'Bộ nhớ', 'الذاكرة'],
+  '系统GUID': ['系统GUID', 'System GUID', 'システムGUID', 'GUID системы', '시스템 GUID', 'GUID del sistema', 'GUID hệ thống', 'معرّف النظام'],
+  '显示版本': ['显示版本', 'Display version', '表示バージョン', 'Версия отображения', '표시 버전', 'Versión de pantalla', 'Phiên bản hiển thị', 'إصدار العرض'],
+  '发布ID': ['发布ID', 'Release ID', 'リリースID', 'ID выпуска', '릴리스 ID', 'ID de lanzamiento', 'ID bản phát hành', 'معرّف الإصدار'],
+  '产品名称': ['产品名称', 'Product name', '製品名', 'Название продукта', '제품 이름', 'Nombre del producto', 'Tên sản phẩm', 'اسم المنتج'],
+  '版本ID': ['版本ID', 'Edition ID', 'エディションID', 'ID редакции', '에디션 ID', 'ID de edición', 'ID phiên bản', 'معرّف الإصدار'],
+  'CSD': ['CSD', 'CSD', 'CSD', 'CSD', 'CSD', 'CSD', 'CSD', 'CSD'],
+  '平台ID': ['平台ID', 'Platform ID', 'プラットフォームID', 'ID платформы', '플랫폼 ID', 'ID de plataforma', 'ID nền tảng', 'معرّف المنصة'],
+  '产品类型': ['产品类型', 'Product type', '製品タイプ', 'Тип продукта', '제품 유형', 'Tipo de producto', 'Loại sản phẩm', 'نوع المنتج'],
+  'BuildLab': ['BuildLab', 'BuildLab', 'BuildLab', 'BuildLab', 'BuildLab', 'BuildLab', 'BuildLab', 'BuildLab'],
+  'BuildLabEx': ['BuildLabEx', 'BuildLabEx', 'BuildLabEx', 'BuildLabEx', 'BuildLabEx', 'BuildLabEx', 'BuildLabEx', 'BuildLabEx'],
+  '用户名': ['用户名', 'User name', 'ユーザー名', 'Имя пользователя', '사용자 이름', 'Nombre de usuario', 'Tên người dùng', 'اسم المستخدم'],
+  '设备ID': ['设备ID', 'Device ID', 'デバイスID', 'ID устройства', '기기 ID', 'ID del dispositivo', 'ID thiết bị', 'معرّف الجهاز'],
+  '产品ID': ['产品ID', 'Product ID', 'プロダクトID', 'ID продукта', '제품 ID', 'ID del producto', 'ID sản phẩm', 'معرّف المنتج'],
+  'CPU核数': ['CPU核数', 'CPU cores', 'CPUコア数', 'Ядер CPU', 'CPU 코어 수', 'Núcleos de CPU', 'Số lõi CPU', 'عدد أنوية المعالج'],
+  '系统内存': ['系统内存', 'System memory', 'システムメモリ', 'Память системы', '시스템 메모리', 'Memoria del sistema', 'Bộ nhớ hệ thống', 'ذاكرة النظام'],
+  '服务包主版本': ['服务包主版本', 'Service pack major', 'サービスパックメジャー', 'Основная версия пакета обновления', '서비스 팩 주 버전', 'Versión principal del service pack', 'Phiên bản chính của gói dịch vụ', 'الإصدار الرئيسي لحزمة الخدمة'],
+  '服务包次版本': ['服务包次版本', 'Service pack minor', 'サービスパックマイナー', 'Дополнительная версия пакета обновления', '서비스 팩 부 버전', 'Versión secundaria del service pack', 'Phiên bản phụ của gói dịch vụ', 'الإصدار الثانوي لحزمة الخدمة'],
+  '套件掩码': ['套件掩码', 'Suite mask', 'スイートマスク', 'Маска набора', '스위트 마스크', 'Máscara de suite', 'Mặt nạ bộ tính năng', 'قناع الحزمة'],
+  '注册所有者': ['注册所有者', 'Registered owner', '登録所有者', 'Зарегистрированный владелец', '등록된 소유자', 'Propietario registrado', 'Chủ sở hữu đã đăng ký', 'المالك المسجل'],
+  '安装日期': ['安装日期', 'Install date', 'インストール日', 'Дата установки', '설치 날짜', 'Fecha de instalación', 'Ngày cài đặt', 'تاريخ التثبيت'],
+  '发行版名称': ['发行版名称', 'Distribution name', 'ディストリビューション名', 'Название дистрибутива', '배포판 이름', 'Nombre de la distribución', 'Tên bản phân phối', 'اسم التوزيعة'],
+  '发行版版本': ['发行版版本', 'Distribution version', 'ディストリビューションバージョン', 'Версия дистрибутива', '배포판 버전', 'Versión de la distribución', 'Phiên bản bản phân phối', 'إصدار التوزيعة'],
+  'ID': ['ID', 'ID', 'ID', 'ID', 'ID', 'ID', 'ID', 'ID'],
+  'ID Like': ['ID Like', 'ID Like', 'ID Like', 'ID Like', 'ID Like', 'ID Like', 'ID Like', 'ID Like'],
+  '变体': ['变体', 'Variant', 'バリアント', 'Вариант', '변형', 'Variante', 'Biến thể', 'المتغير'],
+  '变体ID': ['变体ID', 'Variant ID', 'バリアントID', 'ID варианта', '변형 ID', 'ID de variante', 'ID biến thể', 'معرّف المتغير'],
+  '美化名称': ['美化名称', 'Pretty name', '表示名', 'Красивое название', '멋진 이름', 'Nombre descriptivo', 'Tên hiển thị', 'الاسم المعروض'],
+  '机器ID': ['机器ID', 'Machine ID', 'マシンID', 'ID машины', '머신 ID', 'ID de máquina', 'ID máy', 'معرّف الجهاز'],
+
+  // 语言选择项显示名
+  'ko': ['韩语', 'Korean', '韓国語', 'Корейский', '한국어', 'Coreano', 'Tiếng Hàn', 'الكورية'],
+  'es': ['西班牙语', 'Spanish', 'スペイン語', 'Испанский', '스페인어', 'Español', 'Tiếng Tây Ban Nha', 'الإسبانية'],
+  'vi': ['越南语', 'Vietnamese', 'ベトナム語', 'Вьетнамский', '베트남어', 'Vietnamita', 'Tiếng Việt', 'الفيتنامية'],
+  'ar': ['阿拉伯语', 'Arabic', 'アラビア語', 'Арабский', '아랍어', 'Árabe', 'Tiếng Ả Rập', 'العربية'],
+  'en': ['英语', 'English', '英語', 'Английский', '영어', 'Inglés', 'Tiếng Anh', 'الإنجليزية'],
+  'ja': ['日语', 'Japanese', '日本語', 'Японский', '일본어', 'Japonés', 'Tiếng Nhật', 'اليابانية'],
+  'ru': ['俄语', 'Russian', 'ロシア語', 'Русский', '러시아어', 'Ruso', 'Tiếng Nga', 'الروسية'],
+  'zh_CN': ['简体中文', 'Simplified Chinese', '簡体字中国語', 'Упрощённый китайский', '간체 중국어', 'Chino simplificado', 'Tiếng Trung giản thể', 'الصينية المبسطة'],
+};
+
+extension AppLocalizationsExtra on AppLocalizations {
+  String _tr(String key) {
+    final values = _extra[key];
+    if (values == null) return key;
+    final locale = Intl.defaultLocale ?? '';
+    if (locale.startsWith('en')) return values[1];
+    if (locale.startsWith('ja')) return values[2];
+    if (locale.startsWith('ru')) return values[3];
+    if (locale.startsWith('ko')) return values[4];
+    if (locale.startsWith('es')) return values[5];
+    if (locale.startsWith('vi')) return values[6];
+    if (locale.startsWith('ar')) return values[7];
+    return values[0];
+  }
+
+  /// 设备信息字段标签按中文 key 查表
+  String trLabel(String label) => _tr(label);
+
+  /// 语言选择项显示名
+  String localeName(String value) {
+    final full = _tr(value);
+    if (full != value) return full;
+    return _tr(value.split('_').first);
+  }
+
+  String get needLogin => _tr('needLogin');
+  String get goLogin => _tr('goLogin');
+  String get secureNetwork => _tr('secureNetwork');
+  String get notConnected => _tr('notConnected');
+  String get proxiesBrand => _tr('proxiesBrand');
+  String get accountBrand => _tr('accountBrand');
+  String get refreshUserInfo => _tr('refreshUserInfo');
+  String get clearCache => _tr('clearCache');
+  String get currentCache => _tr('currentCache');
+  String get clearCacheDesc => _tr('clearCacheDesc');
+  String get confirmClear => _tr('confirmClear');
+  String get cacheCleared => _tr('cacheCleared');
+  String get uploadTraffic => _tr('uploadTraffic');
+  String get downloadTraffic => _tr('downloadTraffic');
+  String get totalTraffic => _tr('totalTraffic');
+  String get lastLoginTime => _tr('lastLoginTime');
+  String get lastCheckInTime => _tr('lastCheckInTime');
+  String get login => _tr('login');
+  String get logout => _tr('logout');
+  String get confirmLogoutTitle => _tr('confirmLogoutTitle');
+  String get confirmLogoutBody => _tr('confirmLogoutBody');
+  String get logoutButton => _tr('logoutButton');
+  String get notLoggedIn => _tr('notLoggedIn');
+  String get userNotLoggedIn => _tr('userNotLoggedIn');
+  String get renewFailed => _tr('renewFailed');
+  String get networkError => _tr('networkError');
+  String get recharge => _tr('recharge');
+  String get confirmRenew => _tr('confirmRenew');
+  String get activate => _tr('activate');
+  String get annual => _tr('annual');
+  String get monthly => _tr('monthly');
+  String get renewSuccess => _tr('renewSuccess');
+  String get activateSuccess => _tr('activateSuccess');
+  String get normal => _tr('normal');
+  String get checkIn => _tr('checkIn');
+  String get checkedIn => _tr('checkedIn');
+  String get checkInLaterFailed => _tr('checkInLaterFailed');
+  String get checkInSuccess => _tr('checkInSuccess');
+  String get checkInNetworkFailed => _tr('checkInNetworkFailed');
+  String get free => _tr('free');
+  String get messageNotice => _tr('messageNotice');
+  String get noMessages => _tr('noMessages');
+  String get loadFailed => _tr('loadFailed');
+  String get traffic => _tr('traffic');
+  String get renew => _tr('renew');
+  String get vipMember => _tr('vipMember');
+  String get normalUser => _tr('normalUser');
+  String get balanceText => _tr('balance');
+  String get vipRemaining => _tr('vipRemaining');
+  String get vipLabel => _tr('vip');
+  String get deviceInfo => _tr('deviceInfo');
+  String get deviceInfoFailed => _tr('deviceInfoFailed');
+  String get annualPlan => _tr('annual');
+  String get monthlyPlan => _tr('monthly');
+
+  String renewConfirmText({required bool isVip, required bool annual}) {
+    return _tr('renewConfirm')
+        .replaceAll('{action}', isVip ? activate : renew)
+        .replaceAll('{plan}', annual ? annualPlan : monthlyPlan);
+  }
+}

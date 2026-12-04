@@ -214,9 +214,9 @@ class AppLocalizations {
     return Intl.message('Settings', name: 'settings', desc: '', args: []);
   }
 
-  /// `我的`
+  /// `Mine`
   String get mine {
-    return Intl.message('我的', name: 'mine', desc: '', args: []);
+    return Intl.message('Mine', name: 'mine', desc: '', args: []);
   }
 
   /// `Language`
@@ -3773,6 +3773,10 @@ class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {
       Locale.fromSubtags(languageCode: 'en'),
       Locale.fromSubtags(languageCode: 'ja'),
       Locale.fromSubtags(languageCode: 'ru'),
+      Locale.fromSubtags(languageCode: 'ko'),
+      Locale.fromSubtags(languageCode: 'es'),
+      Locale.fromSubtags(languageCode: 'vi'),
+      Locale.fromSubtags(languageCode: 'ar'),
       Locale.fromSubtags(languageCode: 'zh', countryCode: 'CN'),
     ];
   }

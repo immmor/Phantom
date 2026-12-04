@@ -121,29 +121,29 @@ class _ToolViewState extends ConsumerState<ToolsView> {
 class _LocaleItem extends ConsumerWidget {
   const _LocaleItem();
 
-  String _getLocaleString(Locale? locale) {
-    if (locale == null) return appLocalizations.defaultText;
-    return Intl.message(locale.toString());
-  }
+  String _getLocaleString(Locale? locale) => appLocalizations.localeName(
+        (locale ?? const Locale('zh', 'CN')).toString(),
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ref.watch(
       appSettingProvider.select((state) => state.locale),
     );
-    final subTitle = locale ?? context.appLocalizations.defaultText;
-    final currentLocale = utils.getLocaleForString(locale);
+    final currentLocale =
+        utils.getLocaleForString(locale) ?? Localizations.localeOf(context);
     return ListItem<Locale?>.options(
       leading: const Icon(Icons.language_outlined),
       title: Text(context.appLocalizations.language),
-      subtitle: Text(Intl.message(subTitle)),
+      subtitle: Text(_getLocaleString(currentLocale)),
       delegate: OptionsDelegate(
         title: context.appLocalizations.language,
-        options: [null, ...AppLocalizations.delegate.supportedLocales],
+        options: AppLocalizations.delegate.supportedLocales,
         onChanged: (Locale? locale) {
+          if (locale == null) return;
           ref
               .read(appSettingProvider.notifier)
-              .update((state) => state.copyWith(locale: locale?.toString()));
+              .update((state) => state.copyWith(locale: locale.toString()));
         },
         textBuilder: (locale) => _getLocaleString(locale),
         value: currentLocale,

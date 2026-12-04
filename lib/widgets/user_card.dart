@@ -198,7 +198,7 @@ Future<void> syncVipStartDateFromLocal() async {
 
 Future<String?> renewVip(int duration) async {
   final username = await preferences.getUsername();
-  if (username == null) return '用户未登录';
+  if (username == null) return appLocalizations.userNotLoggedIn;
   // 记录续费前的 VIP 状态，用于区分「叠加续费」与「新开 / 过期重开」
   final oldExpireStr = await preferences.getVExpireDate();
   final oldExpire =
@@ -230,9 +230,9 @@ Future<String?> renewVip(int duration) async {
       );
       return null;
     }
-    return res.data['msg'] ?? '续费失败';
+    return res.data['msg'] ?? appLocalizations.renewFailed;
   } catch (e) {
-    return '网络错误';
+    return appLocalizations.networkError;
   }
 }
 
@@ -306,7 +306,7 @@ Future<void> openPayPage(BuildContext context) async {
   if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => InAppWebViewPage(url: payUrl, title: '充值'),
+        builder: (_) => InAppWebViewPage(url: payUrl, title: appLocalizations.recharge),
       ),
     );
     return;
@@ -331,11 +331,14 @@ class RenewButton extends ConsumerWidget {
             final confirm = await showDialog<bool>(
               context: context,
               builder: (context) => AlertDialog(
-                title: const Text('确认续费'),
-                content: Text('确定要${isVip ? '续费' : '开通'} VIP 吗？\n${duration == 365 ? '年付' : '月付'}：¥$price'),
+                title: Text(appLocalizations.confirmRenew),
+                content: Text(
+                  '${appLocalizations.renewConfirmText(isVip: isVip, annual: duration == 365)}'
+                  '\n${appLocalizations.vipLabel} ¥$price',
+                ),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
-                  TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('确定')),
+                  TextButton(onPressed: () => Navigator.pop(context, false), child: Text(appLocalizations.cancel)),
+                  TextButton(onPressed: () => Navigator.pop(context, true), child: Text(appLocalizations.confirm)),
                 ],
               ),
             );
@@ -351,8 +354,10 @@ class RenewButton extends ConsumerWidget {
                   SnackBar(
                     content: Text(
                       msg == null
-                          ? (isVip ? '续费成功' : '开通成功')
-                          : (msg ?? '续费失败'),
+                          ? (isVip
+                              ? appLocalizations.renewSuccess
+                              : appLocalizations.activateSuccess)
+                          : (msg ?? appLocalizations.renewFailed),
                     ),
                   ),
                 );
@@ -360,7 +365,7 @@ class RenewButton extends ConsumerWidget {
             }
           },
           style: ElevatedButton.styleFrom(backgroundColor: isVip ? Colors.green : Colors.blue, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14), minimumSize: const Size(0, 44)),
-          child: Text('${duration == 365 ? '年付' : '月付'} ¥$price', style: const TextStyle(fontSize: 12)),
+          child: Text('${duration == 365 ? appLocalizations.annualPlan : appLocalizations.monthlyPlan} ¥$price', style: const TextStyle(fontSize: 12)),
         );
       },
     );
@@ -496,7 +501,7 @@ class UserCardWidget extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            '未登录',
+            appLocalizations.notLoggedIn,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: context.colorScheme.onSurfaceVariant,
                 ),
@@ -614,7 +619,9 @@ class UserCardWidget extends ConsumerWidget {
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            userInfo.isVip ? 'VIP' : '普通',
+                                            userInfo.isVip
+                                                ? appLocalizations.vipLabel
+                                                : appLocalizations.normal,
                                             style: TextStyle(
                                               color: userInfo.isVip
                                                   ? Colors.white
@@ -682,7 +689,9 @@ class UserCardWidget extends ConsumerWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              isTodayChecked ? '已签到' : '签到',
+              isTodayChecked
+                  ? appLocalizations.checkedIn
+                  : appLocalizations.checkIn,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 12,
@@ -724,13 +733,15 @@ class UserCardWidget extends ConsumerWidget {
       final code = data is Map ? data['code'] : null;
       if (code != 200) {
         final msg =
-            (data is Map ? data['msg'] : null)?.toString() ?? '签到失败，请稍后重试';
+            (data is Map ? data['msg'] : null)?.toString() ??
+            appLocalizations.checkInLaterFailed;
         messenger.showSnackBar(SnackBar(content: Text(msg)));
         return;
       }
 
       final msg =
-          (data is Map ? data['msg'] : null)?.toString() ?? '签到成功，免费节点已更新';
+          (data is Map ? data['msg'] : null)?.toString() ??
+          appLocalizations.checkInSuccess;
 
       await preferences.setLastCheckInDate(DateTime.now());
       ref.invalidate(lastCheckInDateProvider);
@@ -753,7 +764,7 @@ class UserCardWidget extends ConsumerWidget {
     } catch (e) {
       debugPrint('签到失败：$e');
       messenger.showSnackBar(
-        const SnackBar(content: Text('签到失败，请检查网络后重试')),
+        SnackBar(content: Text(appLocalizations.checkInNetworkFailed)),
       );
     }
   }
@@ -853,8 +864,8 @@ class UserCardWidget extends ConsumerWidget {
                       children: [
                         Icon(Icons.message, color: Colors.blue, size: 24),
                         const SizedBox(width: 8),
-                        const Text(
-                          '消息通知',
+                        Text(
+                          appLocalizations.messageNotice,
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -864,9 +875,9 @@ class UserCardWidget extends ConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                     if (messages.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Text('暂无消息'),
+                      Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Text(appLocalizations.noMessages),
                       )
                     else
                       Flexible(
@@ -903,7 +914,7 @@ class UserCardWidget extends ConsumerWidget {
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, s) => Center(child: Text('加载失败：$e')),
+            error: (e, s) => Center(child: Text('${appLocalizations.loadFailed}$e')),
           );
         },
       ),
@@ -942,36 +953,33 @@ class UserCardWidget extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.max,
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          '流量',
+                          appLocalizations.traffic,
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: context.colorScheme.onSurfaceVariant,
                               ),
                         ),
-                        const Spacer(),
                         Icon(
                           Icons.arrow_upward,
                           size: 12,
                           color: context.colorScheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: 2),
                         Text(
                           cachedTraffic.up.traffic.show,
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: context.colorScheme.onSurfaceVariant,
                               ),
                         ),
-                        const SizedBox(width: 10),
                         Icon(
                           Icons.arrow_downward,
                           size: 12,
                           color: context.colorScheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: 2),
                         Text(
                           cachedTraffic.down.traffic.show,
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -1010,21 +1018,28 @@ class UserCardWidget extends ConsumerWidget {
   }
 
   static Widget _buildRenewalButton(BuildContext context, WidgetRef ref, PhantomUserInfo userInfo) {
+    final isVip = userInfo.isVip;
+    final primary = context.colorScheme.primary;
     return TapScale(
       onTap: () => _showVipBottomSheet(context, ref, userInfo),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
-          gradient: userInfo.isVip
-              ? const LinearGradient(colors: [_gold, _goldDark])
+          gradient: isVip
+              ? const LinearGradient(colors: [_goldDark, _gold])
               : null,
-          color: userInfo.isVip ? null : context.colorScheme.primary,
-          borderRadius: BorderRadius.circular(20),
+          color: isVip ? null : primary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+          border: isVip
+              ? null
+              : Border.all(color: primary.withValues(alpha: 0.35), width: 1),
         ),
         child: Text(
-          '续费',
+          context.appLocalizations.renew,
           style: TextStyle(
-            color: userInfo.isVip ? Colors.white : context.colorScheme.onPrimary,
+            color: isVip ? Colors.white : primary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -1069,7 +1084,9 @@ class UserCardWidget extends ConsumerWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          info.isVip ? 'VIP 会员' : '普通用户',
+                          info.isVip
+                              ? appLocalizations.vipMember
+                              : appLocalizations.normalUser,
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -1084,7 +1101,7 @@ class UserCardWidget extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            '余额: ¥${info.balance!.toStringAsFixed(2)}',
+                            '${appLocalizations.balanceText}: ¥${info.balance!.toStringAsFixed(2)}',
                             style: TextStyle(
                               fontSize: 16,
                               color: info.isVip ? Colors.green.shade700 : Colors.grey.shade700,
@@ -1100,13 +1117,13 @@ class UserCardWidget extends ConsumerWidget {
                                 color: Colors.amber.shade600,
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.flash_on, size: 14, color: Colors.white),
-                                  SizedBox(width: 2),
+                                  const Icon(Icons.flash_on, size: 14, color: Colors.white),
+                                  const SizedBox(width: 2),
                                   Text(
-                                    '充值',
+                                    appLocalizations.recharge,
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: Colors.white,
@@ -1197,14 +1214,14 @@ class _VipCountdownState extends ConsumerState<_VipCountdown> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'VIP 剩余',
+                    appLocalizations.vipRemaining,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.colorScheme.onSurfaceVariant,
                         ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${days}天 ${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
+                    '$days${appLocalizations.days} ${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: context.colorScheme.onSurfaceVariant,
                         ),

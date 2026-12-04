@@ -97,6 +97,10 @@ class _AboutViewState extends ConsumerState<AboutView>
               'assets/images/phantom.svg',
               width: 44,
               height: 44,
+              colorFilter: ColorFilter.mode(
+                context.colorScheme.onSurfaceVariant.opacity60,
+                BlendMode.srcIn,
+              ),
             ),
             const SizedBox(height: 12),
             Text(
@@ -175,7 +179,7 @@ class _AboutViewState extends ConsumerState<AboutView>
               ),
               const SizedBox(width: 8),
               Text(
-                '设备信息',
+                appLocalizations.deviceInfo,
                 style: context.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -212,7 +216,7 @@ class DeviceInfoView extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                '设备信息',
+                appLocalizations.deviceInfo,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -226,7 +230,7 @@ class DeviceInfoView extends StatelessWidget {
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Text(
-                '获取设备信息失败：${snapshot.error}',
+                '${appLocalizations.deviceInfoFailed}${snapshot.error}',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: context.colorScheme.error,
                 ),
@@ -291,7 +295,7 @@ List<(String, String)> _collectDeviceInfo(BaseDeviceInfo deviceInfo) {
     if (value == null) return;
     final text = value.toString().trim();
     if (text.isEmpty || text == 'null' || text == '[]') return;
-    entries.add((label, text));
+    entries.add((appLocalizations.trLabel(label), text));
   }
 
   switch (deviceInfo) {

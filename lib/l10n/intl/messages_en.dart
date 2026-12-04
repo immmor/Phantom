@@ -744,7 +744,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "selectAll": MessageLookupByLibrary.simpleMessage("Select all"),
     "selected": MessageLookupByLibrary.simpleMessage("Selected"),
     "selectedCountTitle": m12,
-    "mine": MessageLookupByLibrary.simpleMessage("My"),
+    "mine": MessageLookupByLibrary.simpleMessage("Mine"),
     "mall": MessageLookupByLibrary.simpleMessage("Mall"),
     "settings": MessageLookupByLibrary.simpleMessage("Settings"),
     "show": MessageLookupByLibrary.simpleMessage("Show"),

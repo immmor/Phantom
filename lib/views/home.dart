@@ -250,9 +250,9 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
     if (username == null) {
       if (mounted) {
         final res = await globalState.showMessage(
-          title: '提示',
-          message: const TextSpan(text: '请先登录再使用连接功能'),
-          confirmText: '去登录',
+          title: appLocalizations.tip,
+          message: TextSpan(text: appLocalizations.needLogin),
+          confirmText: appLocalizations.goLogin,
         );
         if (res == true && mounted) {
           showDialog(
@@ -348,7 +348,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
             ),
             const SizedBox(height: 4),
             Text(
-              '安全网络',
+              appLocalizations.secureNetwork,
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
@@ -364,8 +364,10 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
             final coreStatus = ref.watch(coreStatusProvider);
             final isConnecting = coreStatus == CoreStatus.connecting;
             final label = isConnecting
-                ? '连接中'
-                : (isStart ? '已连接' : '未连接');
+                ? appLocalizations.connecting
+                : (isStart
+                    ? appLocalizations.connected
+                    : appLocalizations.notConnected);
             final dot = isConnecting
                 ? context.colorScheme.onSurfaceVariant
                 : (isStart ? accent : context.colorScheme.outline);
@@ -447,7 +449,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
             children: [
               Expanded(
                 child: _modeChip(
-                  '直连',
+                  appLocalizations.direct,
                   Mode.direct,
                   mode == Mode.direct,
                   accent,
@@ -457,7 +459,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
               const SizedBox(width: 6),
               Expanded(
                 child: _modeChip(
-                  '规则',
+                  appLocalizations.rule,
                   Mode.rule,
                   mode == Mode.rule,
                   accent,
@@ -467,7 +469,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
               const SizedBox(width: 6),
               Expanded(
                 child: _modeChip(
-                  '全局',
+                  appLocalizations.global,
                   Mode.global,
                   mode == Mode.global,
                   accent,

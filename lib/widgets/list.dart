@@ -359,7 +359,7 @@ class ListItem<T> extends StatelessWidget {
               value: optionsDelegate.value,
             ),
           );
-          optionsDelegate.onChanged(value);
+          if (value != null) optionsDelegate.onChanged(value);
         },
       );
     }
