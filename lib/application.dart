@@ -252,7 +252,7 @@ class _AppStartupState extends ConsumerState<AppStartup>
                   );
                   final target = _readTarget();
                   final targetCenter = target?.center ?? screenCenter;
-                  final targetSize = target?.size ?? 68.0;
+                  final targetSize = target?.size ?? 108.0;
 
                   final appear = Curves.easeOut.transform(
                     (t / 0.2).clamp(0.0, 1.0),
@@ -266,7 +266,7 @@ class _AppStartupState extends ConsumerState<AppStartup>
                         fly,
                       ) ??
                       screenCenter;
-                  final logoSize = 96 + (targetSize - 96) * fly;
+                  final logoSize = 124 + (targetSize - 124) * fly;
 
                   final bgAlpha = (t < 0.72
                           ? 1.0

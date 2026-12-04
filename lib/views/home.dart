@@ -779,7 +779,7 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
                 if (isOffline) _buildOfflineEffect(),
                 KeyedSubtree(
                   key: globalState.homeLogoKey,
-                  child: const SizedBox(width: 88, height: 88),
+                  child: const SizedBox(width: 108, height: 108),
                 ),
                 if (isOffline)
                   Positioned(
@@ -835,8 +835,8 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
                     child: isConnecting
                         ? SizedBox(
                             key: const ValueKey('connecting'),
-                            width: 72,
-                            height: 72,
+                            width: 108,
+                            height: 108,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.6,
                               valueColor: AlwaysStoppedAnimation<Color>(
@@ -848,8 +848,8 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
                         ? SvgPicture.asset(
                             key: const ValueKey('connected'),
                             'assets/images/phantom_mono.svg',
-                            width: 88,
-                            height: 88,
+                            width: 108,
+                            height: 108,
                             colorFilter: isOffline
                                 ? ColorFilter.mode(
                                     Color(offlinePrimaryColor),
@@ -860,8 +860,8 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
                         : SvgPicture.asset(
                             key: const ValueKey('idle'),
                             'assets/images/phantom.svg',
-                            width: 88,
-                            height: 88,
+                            width: 108,
+                            height: 108,
                             colorFilter: ColorFilter.mode(
                               context.colorScheme.onSurfaceVariant.opacity60,
                               BlendMode.srcIn,
