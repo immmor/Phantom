@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="title">PHANTOM - 安装教程</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1279561399811941"
+     crossorigin="anonymous"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;800&display=swap');
+
+        :root {
+            --neon-green: #00ff41;
+            --neon-red: #ff003c;
+            --neon-blue: #00f3ff;
+        }
+
+        body {
+            background-color: #050505;
+            color: #fff;
+            font-family: 'Microsoft YaHei', 'JetBrains Mono', monospace;
+            overflow-x: hidden;
+        }
+
+        #matrix-bg {
+            position: fixed;
+            top: 0; left: 0; z-index: -1;
+            opacity: 0.15;
+            filter: blur(1px);
+        }
+
+        .glitch-text {
+            position: relative;
+            animation: glitch 3s infinite;
+        }
+
+        @keyframes glitch {
+            0% { text-shadow: 2px 0 var(--neon-red), -2px 0 var(--neon-blue); }
+            2% { text-shadow: -3px 0 var(--neon-red), 3px 0 var(--neon-blue); }
+            4% { text-shadow: 2px 0 var(--neon-red), -2px 0 var(--neon-blue); }
+            100% { text-shadow: 2px 0 var(--neon-red), -2px 0 var(--neon-blue); }
+        }
+
+        .cyber-card {
+            background: rgba(15, 15, 15, 0.9);
+            border: 1px solid #333;
+            clip-path: polygon(0 0, 92% 0, 100% 20px, 100% 100%, 8% 100%, 0 94%);
+            position: relative;
+        }
+
+        .cyber-card::after {
+            display: none;
+        }
+
+        .vertical-marquee {
+            writing-mode: vertical-rl;
+            animation: marquee-v 20s linear infinite;
+        }
+
+        @keyframes marquee-v {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-50%); }
+        }
+
+        .btn-cyber {
+            background: transparent;
+            border: 1px solid var(--neon-blue);
+            color: var(--neon-blue);
+            padding: 10px 20px;
+            position: relative;
+            transition: 0.2s;
+            text-transform: uppercase;
+            font-weight: 800;
+            letter-spacing: 2px;
+        }
+
+        .btn-cyber:hover {
+            background: var(--neon-blue);
+            color: #000;
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+
+        .tab-button {
+            background: transparent;
+            border: 1px solid #333;
+            color: #666;
+            padding: 12px 24px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            font-weight: 800;
+            letter-spacing: 1px;
+        }
+
+        .tab-button.active {
+            border-color: var(--neon-blue);
+            color: var(--neon-blue);
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.3);
+        }
+
+        .step-number {
+            width: 32px;
+            height: 32px;
+            background: var(--neon-blue);
+            color: #000;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+
+        .download-btn {
+            background: linear-gradient(45deg, var(--neon-blue), var(--neon-green));
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s;
+        }
+
+        /* 移动端链接优化 */
+        code {
+            word-break: break-word;
+            overflow-wrap: break-word;
+        }
+
+        .download-btn:hover {
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.4);
+        }
+
+        .buy-btn {
+            background: linear-gradient(135deg, #f59e0b, #ea580c);
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        .buy-btn:hover {
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.5);
+            transform: translateY(-1px);
+        }
+        .buy-btn:active {
+            transform: translateY(0);
+        }
+        /* ========== 白天模式 ========== */
+        body.theme-light {
+            background-color: #f5f3ec;
+            color: #1f1f22;
+        }
+        body.theme-light #matrix-bg {
+            opacity: 0.05;
+        }
+        body.theme-light .cyber-card {
+            background: rgba(255, 255, 255, 0.92);
+            border-color: #e2dfd6;
+        }
+        body.theme-light .btn-cyber {
+            color: var(--neon-blue);
+        }
+        body.theme-light .btn-cyber:hover {
+            color: #000;
+        }
+        body.theme-light .tab-button {
+            border-color: #d8d5cc;
+            color: #8a8780;
+        }
+        body.theme-light .tab-button.active {
+            color: var(--neon-blue);
+        }
+        body.theme-light .vertical-marquee {
+            color: #c9c6bd !important;
+        }
+        body.theme-light .bg-zinc-900 { background-color: #ffffff; }
+        body.theme-light .bg-zinc-950 { background-color: #ffffff; }
+        body.theme-light .bg-zinc-800 { background-color: #f3f1ec; }
+        body.theme-light .bg-zinc-800\/50 { background-color: rgba(243,241,236,0.6); }
+        body.theme-light .bg-zinc-700 { background-color: #e9e6df; }
+        body.theme-light .bg-black\/80 { background-color: rgba(245,243,236,0.92) !important; }
+        body.theme-light .bg-black\/60 { background-color: rgba(245,243,236,0.7) !important; }
+        body.theme-light .bg-black\/40 { background-color: rgba(245,243,236,0.6) !important; }
+        body.theme-light .border-zinc-800 { border-color: #e2dfd6; }
+        body.theme-light .border-zinc-700 { border-color: #e2dfd6; }
+        body.theme-light .border-zinc-600 { border-color: #d8d5cc; }
+        body.theme-light .border-zinc-500 { border-color: #cfccc3; }
+        body.theme-light .border-white\/10 { border-color: rgba(0,0,0,0.08); }
+        body.theme-light .border-white\/20 { border-color: rgba(0,0,0,0.12); }
+        body.theme-light .text-white { color: #1f1f22; }
+        body.theme-light .text-zinc-400,
+        body.theme-light .text-zinc-300,
+        body.theme-light .text-zinc-500,
+        body.theme-light .text-zinc-200 { color: #5f5c56; }
+    </style>
+</head>
+<body>
+
+    <canvas id="matrix-bg"></canvas>
+
+    <div class="fixed right-4 top-0 h-full overflow-hidden hidden md:flex flex-col border-l border-white/10 py-10">
+        <div class="vertical-marquee text-[10px] text-zinc-700 space-y-8">
+            PHANTOM PROTOCOL v2.0.4.8 | ENCRYPTION: AES-256-XCHACHA20 | SYSTEM: SECURE | NODES: ACTIVE | PHANTOM PROTOCOL v2.0.4.8 | ENCRYPTION: AES-256-XCHACHA20 | SYSTEM: SECURE | NODES: ACTIVE
+        </div>
+    </div>
+
+    <nav class="p-4 md:p-8 min-h-[74px] md:min-h-[106px] flex justify-between items-center relative z-[100] max-w-7xl mx-auto">
+        <div class="flex items-center gap-4">
+            <a href="index.html" class="text-2xl sm:text-3xl font-black tracking-tighter italic">
+                <span class="text-[var(--neon-blue)]">PHANTOM</span>
+            </a>
+        </div>
+        <div class="relative mr-2 flex items-center">
+            <div class="relative mr-3">
+                <button id="lang-btn" class="flex items-center gap-2">
+                    <i data-lucide="globe" class="w-4 h-4"></i>
+                </button>
+                <div id="lang-dropdown" class="absolute right-0 top-full mt-2 hidden w-[40px] bg-zinc-900 border border-zinc-700 rounded shadow-lg z-[100]">
+                    <button class="w-full text-center px-1 py-1.5 hover:bg-zinc-800 transition-colors lang-option text-base" data-lang="zh-CN">
+                        🇨🇳
+                    </button>
+                    <button class="w-full text-center px-1 py-1.5 hover:bg-zinc-800 transition-colors lang-option text-base" data-lang="en-US">
+                        🇺🇸
+                    </button>
+                    <button class="w-full text-center px-1 py-1.5 hover:bg-zinc-800 transition-colors lang-option text-base" data-lang="ko-KR">
+                        🇰🇷
+                    </button>
+                    <button class="w-full text-center px-1 py-1.5 hover:bg-zinc-800 transition-colors lang-option text-base" data-lang="ar-SA">
+                        🇸🇦
+                    </button>
+                    <button class="w-full text-center px-1 py-1.5 hover:bg-zinc-800 transition-colors lang-option text-base" data-lang="ru-RU">
+                        🇷🇺
+                    </button>
+                    <button class="w-full text-center px-1 py-1.5 hover:bg-zinc-800 transition-colors lang-option text-base" data-lang="es-ES">
+                        🇪🇸
+                    </button>
+                    <button class="w-full text-center px-1 py-1.5 hover:bg-zinc-800 transition-colors lang-option text-base" data-lang="ja-JP">
+                        🇯🇵
+                    </button>
+                    <button class="w-full text-center px-1 py-1.5 hover:bg-zinc-800 transition-colors lang-option text-base" data-lang="vi-VN">
+                        🇻🇳
+                    </button>
+                </div>
+            </div>
+            <button id="theme-toggle-btn" class="flex items-center transition-colors hover:opacity-80" title="切换主题">
+                <i data-lucide="sun" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </nav>
+
+    <main class="relative z-10 max-w-7xl mx-auto px-4 md:px-8 pt-8 md:pt-12">
+        <div class="text-center mb-8 md:mb-12">
+            <h1 class="text-4xl md:text-6xl font-black glitch-text leading-tight mb-4 break-words">
+                <span data-i18n="subtitle_prefix">安装</span><span class="text-[var(--neon-blue)]" data-i18n="subtitle_suffix">教程</span>
+            </h1>
+            <p class="text-zinc-500 max-w-2xl mx-auto text-lg" data-i18n="subtitle">
+                选择您的设备平台，按照步骤完成PHANTOM VPN的安装配置
+            </p>
+        </div>
+
+        <!-- 平台选择标签 -->
+        <div class="flex flex-wrap justify-center gap-2 mb-8 md:mb-12">
+            <button class="tab-button active" data-platform="windows" data-i18n="platform_windows">
+                Windows
+            </button>
+            <button class="tab-button" data-platform="android" data-i18n="platform_android">
+                Android
+            </button>
+            <button class="tab-button" data-platform="ios" data-i18n="platform_ios">
+                iOS
+            </button>
+            <button class="tab-button" data-platform="mac" data-i18n="platform_mac">
+                macOS
+            </button>
+            <button class="tab-button" data-platform="linux" data-i18n="platform_linux">
+                Linux
+            </button>
+        </div>
+
+        <!-- 教程内容区域 -->
+        <div class="cyber-card p-6 md:p-8">
+            <!-- Windows 教程 -->
+            <div id="windows-tutorial" class="platform-tutorial active">
+                <div class="flex items-center mb-6">
+                    <i data-lucide="monitor" class="w-8 h-8 text-[var(--neon-blue)] mr-4"></i>
+                    <h2 class="text-2xl md:text-3xl font-black" data-i18n="windows_title">Windows 安装教程</h2>
+                </div>
+                
+                <div class="space-y-6">
+                    <div class="flex items-start">
+                        <div class="step-number">1</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_1">下载 FlClash</h3>
+                            <div class="text-[10px] text-zinc-500 uppercase tracking-widest mb-2">PHANTOM</div>
+                            <div class="flex flex-wrap gap-2 mb-4">
+                                <a href="https://download.funbua.uk/latest/windows-x64.zip" class="download-btn inline-flex items-center gap-1.5">
+                                    Windows AMD64
+                                    <i data-lucide="badge-check" class="w-4 h-4" title="推荐"></i>
+                                </a>
+                                <a href="https://download.funbua.uk/latest/windows-arm64.zip" class="download-btn inline-block">
+                                    Windows ARM64
+                                </a>
+                            </div>
+                            <div class="text-[10px] text-zinc-500 uppercase tracking-widest mt-4 mb-2">FLCLASH</div>
+                            <div class="flex flex-wrap gap-2">
+                                <a href="https://download.funbua.uk/FlClash-0.8.92-windows-amd64-setup.exe" class="download-btn inline-block">
+                                    Windows Setup
+                                </a>
+                                <a href="https://download.funbua.uk/FlClash-0.8.92-windows-amd64.zip" class="download-btn inline-block">
+                                    Windows Zip
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">2</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_2">导入配置</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_2_desc_linux">打开 FlClash 后：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_2_item_linux_1">• 点击左侧配置选项</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/1.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_2">• 点击URL</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/2.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_3">• 复制订阅地址到URL里</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/3.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_4">• 点击 "提交"</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">3</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_3">启动VPN</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_3_desc_linux">返回主界面：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_3_item_linux_1">• 添加成功后选择节点。</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/4.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_3_item_linux_2">• 回到仪表盘点击开关启动VPN</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/5.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Android 教程 -->
+            <div id="android-tutorial" class="platform-tutorial hidden">
+                <div class="flex items-center mb-6">
+                    <i data-lucide="smartphone" class="w-8 h-8 text-[var(--neon-green)] mr-4"></i>
+                    <h2 class="text-2xl md:text-3xl font-black" data-i18n="android_title">Android 安装教程</h2>
+                </div>
+                
+                <div class="space-y-6">
+                    <div class="flex items-start">
+                        <div class="step-number">1</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_1">下载 FlClash</h3>
+                            <div class="text-[10px] text-zinc-500 uppercase tracking-widest mb-2">PHANTOM</div>
+                            <div class="flex flex-wrap gap-2 mb-4">
+                                <a href="https://download.funbua.uk/latest/android-arm64.apk" class="download-btn inline-block">
+                                    Android ARMv8
+                                </a>
+                                <a href="https://download.funbua.uk/latest/android-armv7.apk" class="download-btn inline-block">
+                                    Android ARMv7
+                                </a>
+                                <a href="https://download.funbua.uk/latest/android-x64.apk" class="download-btn inline-block">
+                                    Android x86_64
+                                </a>
+                            </div>
+                            <div class="text-[10px] text-zinc-500 uppercase tracking-widest mt-4 mb-2">FLCLASH</div>
+                            <div class="flex flex-wrap gap-2">
+                                <a href="https://download.funbua.uk/FlClash-0.8.92-android-arm64-v8a.apk" class="download-btn inline-block">
+                                    Android ARMv8
+                                </a>
+                                <a href="https://download.funbua.uk/FlClash-0.8.92-android-armeabi-v7a.apk" class="download-btn inline-block">
+                                    Android ARMv7
+                                </a>
+                                <a href="https://download.funbua.uk/FlClash-0.8.92-android-x86_64.apk" class="download-btn inline-block">
+                                    Android x86_64
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">2</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_2">导入配置</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_2_desc_linux">打开 FlClash 后：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_2_item_linux_1">• 点击左侧配置选项</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/1.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_2">• 点击URL</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/2.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_3">• 复制订阅地址到URL里</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/3.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_4">• 点击 "提交"</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">3</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_3">启动VPN</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_3_desc_linux">返回主界面：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_3_item_linux_1">• 添加成功后选择节点。</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/4.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_3_item_linux_2">• 回到仪表盘点击开关启动VPN</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/5.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- iOS 教程 -->
+            <div id="ios-tutorial" class="platform-tutorial hidden">
+                <div class="flex items-center mb-6">
+                    <i data-lucide="tablet" class="w-8 h-8 text-[var(--neon-red)] mr-4"></i>
+                    <h2 class="text-2xl md:text-3xl font-black" data-i18n="ios_title">iOS 安装教程</h2>
+                </div>
+                
+                <div class="space-y-6">
+                    <div class="flex items-start">
+                        <div class="step-number">1</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_1">下载客户端</h3>
+                            
+                            <p class="text-zinc-400 mt-3" data-i18n="step_1_desc_ios">从 App Store 下载 Shadowrocket</p>
+                            <a href="https://apps.apple.com/app/shadowrocket/id932747118" class="download-btn inline-flex items-center gap-2 mt-3" data-i18n="shadowrocket_btn">
+                                🚀 Shadowrocket
+                            </a>
+
+                            <!-- 免费账号列表 -->
+                            <div class="cyber-card p-4 mt-3 border-[var(--neon-green)] max-h-64 overflow-y-auto w-full max-w-xl">
+                                 <div class="flex items-center mb-3">
+                                    <i data-lucide="key" class="w-5 h-5 text-[var(--neon-green)] mr-2"></i>
+                                    <h3 class="text-base font-bold text-[var(--neon-green)]" data-i18n="free_accounts">免费账号列表</h3>
+                                    <span class="ml-2 px-1.5 py-0.5 text-[9px] uppercase font-bold tracking-wider bg-[var(--neon-green)] text-black rounded" data-i18n="free_tag">Free</span>
+                                </div>
+                                
+                                <div class="cyber-card border-[var(--neon-red)] p-3 mb-3">
+                                    <div class="flex items-start gap-2">
+                                        <i data-lucide="alert-triangle" class="w-5 h-5 text-[var(--neon-red)] mt-0.5 flex-shrink-0"></i>
+                                        <div class="text-[10px] text-zinc-300 space-y-1">
+                                            <p class="font-bold text-[var(--neon-red)] mb-1" data-i18n="ios_risk_title">共享账号风险提示：</p>
+                                            <p data-i18n="ios_risk_1">⚠ 所有账号均为免费公益账号，不做任何售后服务。</p>
+                                            <p data-i18n="ios_risk_2">⚠ 使用苹果ID必须从App Store 登录,千万不要登录「iCloud」,否则可能导致锁机或者隐私泄漏!</p>
+                                            <p data-i18n="ios_risk_3">⚠ 本站不提供任何付费解锁服务，也不会索取任何个人信息。任何收费解锁或信息索取行为，均为诈骗，请提高警惕。</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-1.5" id="accounts-list">
+                                    <!-- 账号列表将通过 JavaScript 动态生成 -->
+                                </div>
+                                
+                                <div class="mt-3 pt-3 border-t border-zinc-700">
+                                    <p class="text-[10px] text-zinc-500" data-i18n="accounts_note">
+                                        * 以上账号仅供学习测试使用，请勿用于商业用途。账号可能会定期更换，请注意时效性。
+                                    </p>
+                                </div>
+                            </div>
+                            <button onclick="document.getElementById('contact-modal').classList.remove('hidden')" class="buy-btn mt-3 mb-4 flex items-center justify-center gap-2">
+                                <span class="text-base" data-i18n="contact_buy_btn">联系客服购买账号</span>
+                                <span class="px-2 py-0.5 bg-black/30 text-white text-xs font-bold rounded">¥40</span>
+                            </button>
+                            </div>
+                        </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">2</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_2">导入配置</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_2_desc_ios">以 Shadowrocket 为例：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_2_item_ios_1">• 点击右上角 "+" 按钮</li>
+                                <li data-i18n="step_2_item_ios_2">• 选择 "Subscribe" 类型</li>
+                                <li data-i18n="step_2_item_ios_3">• 输入节点链接。</li>
+                                <li data-i18n="step_2_item_ios_4">• 点击 "Save" 保存</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">3</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_3">连接使用</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_3_desc_ios">配置完成后：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_3_item_ios_1">• 在主界面选择订阅</li>
+                                <li data-i18n="step_3_item_ios_2">• 点击开关启动连接</li>
+                                <li data-i18n="step_3_item_ios_3">• 允许添加VPN配置</li>
+                                <li data-i18n="step_3_item_ios_4">• 选择延迟最低的节点</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- macOS 教程 -->
+            <div id="mac-tutorial" class="platform-tutorial hidden">
+                <div class="flex items-center mb-6">
+                    <i data-lucide="laptop" class="w-8 h-8 text-[var(--neon-blue)] mr-4"></i>
+                    <h2 class="text-2xl md:text-3xl font-black" data-i18n="mac_title">macOS 安装教程</h2>
+                </div>
+                
+                <div class="space-y-6">
+                    <div class="flex items-start">
+                        <div class="step-number">1</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_1">下载 FlClash</h3>
+                            <div class="text-[10px] text-zinc-500 uppercase tracking-widest mb-2">PHANTOM</div>
+                            <div class="flex flex-wrap gap-2 mb-4">
+                                <a href="https://download.funbua.uk/latest/macos-arm64.dmg" class="download-btn inline-block">
+                                    macOS Apple Silicon
+                                </a>
+                                <a href="https://download.funbua.uk/latest/macos-x64.dmg" class="download-btn inline-block">
+                                    macOS Intel
+                                </a>
+                            </div>
+                            <div class="text-[10px] text-zinc-500 uppercase tracking-widest mt-4 mb-2">FLCLASH</div>
+                            <div class="flex flex-wrap gap-2">
+                                <a href="https://download.funbua.uk/FlClash-0.8.92-macos-arm64.dmg" class="download-btn inline-block">
+                                    macOS Apple Silicon
+                                </a>
+                                <a href="https://download.funbua.uk/FlClash-0.8.92-macos-amd64.dmg" class="download-btn inline-block">
+                                    macOS Intel
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">2</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_2">导入配置</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_2_desc_linux">打开 FlClash 后：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_2_item_linux_1">• 点击左侧配置选项</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/1.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_2">• 点击URL</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/2.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_3">• 复制订阅地址到URL里</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/3.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_4">• 点击 "提交"</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">3</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_3">启动VPN</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_3_desc_linux">返回主界面：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_3_item_linux_1">• 添加成功后选择节点。</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/4.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_3_item_linux_2">• 回到仪表盘点击开关启动VPN</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/5.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Linux 教程 -->
+            <div id="linux-tutorial" class="platform-tutorial hidden">
+                <div class="flex items-center mb-6">
+                    <i data-lucide="terminal" class="w-8 h-8 text-[var(--neon-green)] mr-4"></i>
+                    <h2 class="text-2xl md:text-3xl font-black" data-i18n="linux_title">Linux 安装教程</h2>
+                </div>
+                
+                <div class="space-y-6">
+                    <div class="flex items-start">
+                        <div class="step-number">1</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_1">下载 FlClash</h3>
+                            <div class="text-[10px] text-zinc-500 uppercase tracking-widest mb-2">PHANTOM</div>
+                            <div class="flex flex-wrap gap-2 mb-4">
+                                <a href="https://download.funbua.uk/latest/linux-x64.AppImage" class="download-btn inline-block">
+                                    Linux AppImage
+                                </a>
+                                <a href="https://download.funbua.uk/latest/linux-x64.deb" class="download-btn inline-block">
+                                    Linux DEB
+                                </a>
+                            </div>
+                            <div class="text-[10px] text-zinc-500 uppercase tracking-widest mt-4 mb-2">FLCLASH</div>
+                            <div class="flex flex-wrap gap-2">
+                                <a href="https://download.funbua.uk/FlClash-0.8.92-linux-amd64.AppImage" class="download-btn inline-block">
+                                    Linux AppImage
+                                </a>
+                                <a href="https://download.funbua.uk/FlClash-0.8.92-linux-amd64.deb" class="download-btn inline-block">
+                                    Linux DEB
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">2</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_2">导入配置</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_2_desc_linux">打开 FlClash 后：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_2_item_linux_1">• 点击左侧配置选项</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/1.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_2">• 点击URL</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/2.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_3">• 复制订阅地址到URL里</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/3.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_2_item_linux_4">• 点击 "提交"</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="flex items-start">
+                        <div class="step-number">3</div>
+                        <div>
+                            <h3 class="text-lg font-bold mb-2" data-i18n="step_3">启动VPN</h3>
+                            <p class="text-zinc-400 mb-2" data-i18n="step_3_desc_linux">返回主界面：</p>
+                            <ul class="text-zinc-400 space-y-1 ml-4">
+                                <li data-i18n="step_3_item_linux_1">• 添加成功后选择节点。</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/4.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                                <li data-i18n="step_3_item_linux_2">• 回到仪表盘点击开关启动VPN</li>
+                                <li class="list-none ml-0 mt-2 mb-2">
+                                    <img src="static/flclash/5.png" class="rounded-lg border border-zinc-700 max-w-full w-auto md:max-w-md">
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 通用提示 -->
+        <div class="cyber-card p-6 mt-8 border-[var(--neon-green)]">
+            <div class="flex items-start">
+                <i data-lucide="alert-triangle" class="w-6 h-6 text-[var(--neon-green)] mr-4 mt-1"></i>
+                <div>
+                    <h3 class="text-lg font-bold mb-2 text-[var(--neon-green)]" data-i18n="important_notice">重要提示</h3>
+                    <ul class="text-zinc-400 space-y-2">
+                        <li data-i18n="notice_1">• 免费节点有流量和速度限制，建议购买VIP获得更好的体验</li>
+                        <li data-i18n="notice_2">• 如果连接失败，请检查配置链接是否正确</li>
+                        <li data-i18n="notice_3">• 部分网络环境可能需要手动设置DNS</li>
+                        <li data-i18n="notice_4">• 遇到问题请联系技术支持</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="relative z-10 max-w-7xl mx-auto px-4 md:px-8 py-10 md:py-20 mt-10 md:mt-20 border-t border-zinc-900 flex flex-col md:flex-row justify-between items-end gap-4">
+        <div>
+            <div class="text-xs text-zinc-600 mb-4 font-bold tracking-tighter uppercase" data-i18n="protocol_status">Protocol Status</div>
+            <div class="flex gap-2">
+                <div class="w-2 h-2 bg-[var(--neon-green)] animate-pulse"></div>
+                <div class="w-2 h-2 bg-[var(--neon-green)] animate-pulse" style="animation-delay: 0.2s"></div>
+                <div class="w-2 h-2 bg-[var(--neon-green)] animate-pulse" style="animation-delay: 0.4s"></div>
+                <div class="w-2 h-2 bg-zinc-800"></div>
+            </div>
+        </div>
+        <div class="text-right text-[10px] text-zinc-600 uppercase font-bold tracking-widest">
+            Encryption Standard: ShadowLink v4<br>
+            All rights reserved // 2026 Phantom
+        </div>
+    </footer>
+
+    <div id="contact-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4">
+        <div class="cyber-card p-6 md:p-8 w-full max-w-md" style="clip-path: none;">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-black uppercase" data-i18n="nav_contact">联系客服</h2>
+                <button onclick="document.getElementById('contact-modal').classList.add('hidden')" class="text-zinc-500 hover:text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <form id="contact-form">
+                <div class="mb-4">
+                    <label class="block text-xs text-zinc-500 mb-2 uppercase tracking-widest" data-i18n="contact_username_label">用户名</label>
+                    <input id="contact-username" type="text" class="w-full bg-zinc-900 border border-zinc-700 px-4 py-3 text-white focus:border-[var(--neon-blue)] focus:outline-none" required data-i18n-placeholder="contact_username_placeholder" placeholder="请输入您的用户名" />
+                </div>
+                <div class="mb-4">
+                    <label class="block text-xs text-zinc-500 mb-2 uppercase tracking-widest" data-i18n="contact_modal_label">留言内容</label>
+                    <textarea id="contact-content" rows="5" class="w-full bg-zinc-900 border border-zinc-700 px-4 py-3 text-white focus:border-[var(--neon-blue)] focus:outline-none resize-none" required data-i18n-placeholder="contact_modal_placeholder" placeholder="请输入您的问题或留言..."></textarea>
+                </div>
+                <button type="submit" class="w-full bg-[var(--neon-blue)] hover:bg-blue-600 text-black font-bold py-3 px-4 transition-colors disabled:opacity-50 disabled:cursor-not-allowed" data-i18n="contact_submit_btn">提交留言</button>
+            </form>
+            <div id="contact-message" class="mt-4 text-center text-xs hidden"></div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // 主题切换（白天/黑夜）：优先用户设置 localStorage('theme')，否则按当前时区时间（7:00-18:00 白天）
+        (function () {
+            var btn = document.getElementById('theme-toggle-btn');
+            if (!btn) return;
+            function timeIsLight() {
+                var h = new Date().getHours();
+                return h >= 7 && h < 18;
+            }
+            function getTheme() {
+                try {
+                    var t = localStorage.getItem('theme');
+                    if (t === 'light') return true;
+                    if (t === 'dark') return false;
+                } catch (e) {}
+                return timeIsLight();
+            }
+            function apply(light) {
+                document.body.classList.toggle('theme-light', !!light);
+                btn.innerHTML = '<i data-lucide="' + (light ? 'sun' : 'moon') + '" class="w-4 h-4"></i>';
+                if (window.lucide) window.lucide.createIcons();
+            }
+            apply(getTheme());
+            btn.addEventListener('click', function () {
+                var next = !document.body.classList.contains('theme-light');
+                apply(next);
+                try { localStorage.setItem('theme', next ? 'light' : 'dark'); } catch (e) {}
+            });
+        })();
+
+        // 语言切换功能
+        const translations = { 'zh-CN': null, 'en-US': null, 'ar-SA': null, 'ru-RU': null };
+        let currentLang = localStorage.getItem('preferredLang') || (() => {
+            const l = navigator.language?.split('-')[0] || 'zh';
+            if (l === 'zh') return 'zh-CN';
+            if (l === 'en') return 'en-US';
+            if (l === 'ar') return 'ar-SA';
+            if (l === 'ru') return 'ru-RU';
+            return 'zh-CN';
+        })();
+
+        async function loadTranslations() {
+            try {
+                const [zh, en, ko, ar, ru, es, ja, vi] = await Promise.all([
+                    fetch('lang/download-zh-CN.json').then(r => r.json()),
+                    fetch('lang/download-en-US.json').then(r => r.json()),
+                    fetch('lang/download-ko-KR.json').then(r => r.json()),
+                    fetch('lang/download-ar-SA.json').then(r => r.json()),
+                    fetch('lang/download-ru-RU.json').then(r => r.json()),
+                    fetch('lang/download-es-ES.json').then(r => r.json()),
+                    fetch('lang/download-ja-JP.json').then(r => r.json()),
+                    fetch('lang/download-vi-VN.json').then(r => r.json())
+                ]);
+                Object.assign(translations, { 'zh-CN': zh, 'en-US': en, 'ko-KR': ko, 'ar-SA': ar, 'ru-RU': ru, 'es-ES': es, 'ja-JP': ja, 'vi-VN': vi });
+                applyTranslation(currentLang);
+            } catch (e) { console.error('Failed to load translations:', e); }
+        }
+
+        function applyTranslation(lang) {
+            currentLang = lang;
+            const dict = translations[lang];
+            if (!dict) return;
+
+            document.querySelectorAll('[data-i18n]').forEach(element => {
+                const key = element.getAttribute('data-i18n');
+                if (dict[key]) {
+                    element.innerHTML = dict[key];
+                }
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(element => {
+                const key = element.getAttribute('data-i18n-placeholder');
+                if (dict[key]) {
+                    element.placeholder = dict[key];
+                }
+            });
+
+            const langText = document.getElementById('lang-text');
+            if (langText) {
+                if (lang === 'zh-CN') {
+                    langText.textContent = dict.lang_cn;
+                } else if (lang === 'en-US') {
+                    langText.textContent = dict.lang_en;
+                } else if (lang === 'ar-SA') {
+                    langText.textContent = dict.lang_ar;
+                } else if (lang === 'ru-RU') {
+                    langText.textContent = dict.lang_ru;
+                }
+            }
+            document.documentElement.lang = lang;
+        }
+
+        const langBtn = document.getElementById('lang-btn');
+        const langDropdown = document.getElementById('lang-dropdown');
+        const langOptions = document.querySelectorAll('.lang-option');
+
+        langBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            langDropdown.classList.toggle('hidden');
+        });
+
+        langOptions.forEach(option => {
+            option.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const newLang = this.getAttribute('data-lang');
+                applyTranslation(newLang);
+                langDropdown.classList.add('hidden');
+            });
+        });
+
+        document.addEventListener('click', function() {
+            langDropdown.classList.add('hidden');
+        });
+
+        // 平台切换功能
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', function() {
+                // 移除所有active类
+                document.querySelectorAll('.tab-button').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                document.querySelectorAll('.platform-tutorial').forEach(tutorial => {
+                    tutorial.classList.add('hidden');
+                    tutorial.classList.remove('active');
+                });
+
+                // 添加active类到当前按钮
+                this.classList.add('active');
+                
+                // 显示对应的教程
+                const platform = this.getAttribute('data-platform');
+                const tutorial = document.getElementById(`${platform}-tutorial`);
+                if (tutorial) {
+                    tutorial.classList.remove('hidden');
+                    tutorial.classList.add('active');
+                }
+            });
+        });
+
+        // 初始化语言
+        loadTranslations();
+
+        // 自动检测操作系统并激活对应标签页
+        function detectAndActivatePlatform() {
+            const userAgent = navigator.userAgent;
+            const platform = navigator.platform;
+            let detectedPlatform = 'windows'; // 默认
+
+            if (/Android/i.test(userAgent)) {
+                detectedPlatform = 'android';
+            } else if (/iPhone|iPad|iPod/i.test(userAgent)) {
+                detectedPlatform = 'ios';
+            } else if (/Mac/i.test(userAgent) && !/iPhone|iPad|iPod/i.test(userAgent)) {
+                detectedPlatform = 'mac';
+            } else if (/Linux/i.test(userAgent) || /Linux/.test(platform)) {
+                detectedPlatform = 'linux';
+            } else if (/Win/i.test(userAgent) || /Win32/.test(platform)) {
+                detectedPlatform = 'windows';
+            }
+
+            // 触发对应平台按钮的点击事件
+            const targetButton = document.querySelector(`.tab-button[data-platform="${detectedPlatform}"]`);
+            if (targetButton) {
+                targetButton.click();
+            }
+        }
+
+        // 在加载翻译后检测操作系统
+        detectAndActivatePlatform();
+
+        // 获取免费账号列表
+        async function loadFreeAccounts() {
+            try {
+                const response = await fetch('sharocket.json');
+                if (!response.ok) throw new Error('Failed to load accounts');
+                
+                const data = await response.json();
+                if (!data.success || !data.data?.accounts?.group1) return;
+
+                const accounts = data.data.accounts.group1;
+                const container = document.getElementById('accounts-list');
+                if (!container) return;
+
+                // 如果账号列表已填充，不重复填充
+                if (container.children.length > 0) return;
+
+                accounts.forEach((account, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'cyber-card p-3 transition-colors group cursor-pointer hover:border-[var(--neon-blue)]';
+
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs text-zinc-500 font-mono">#${account.id}</span>
+                            <span class="text-xs px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono" title="${account.regionName}">
+                                ${account.region}
+                            </span>
+                        </div>
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2 text-sm">
+                                <span class="text-zinc-500" data-i18n="email">邮箱:</span>
+                                <code class="text-zinc-300 break-all flex-1 font-mono text-xs">${account.fullEmail}</code>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 cursor-pointer" onclick="event.stopPropagation(); copyToClipboard('${account.fullEmail}', this)"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            </div>
+                            <div class="flex items-center gap-2 text-sm">
+                                <span class="text-zinc-500" data-i18n="password">密码:</span>
+                                <code class="text-[var(--neon-green)] break-all flex-1 font-mono text-xs">${account.password}</code>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 cursor-pointer" onclick="event.stopPropagation(); copyToClipboard('${account.password}', this)"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            </div>
+                        </div>
+                    `;
+
+                    container.appendChild(card);
+                });
+
+                lucide.createIcons();
+                if (translations[currentLang]) applyTranslation(currentLang);
+            } catch (error) {
+                console.error('Failed to load free accounts:', error);
+                const container = document.getElementById('accounts-list');
+                if (container) {
+                    container.innerHTML = `<p class="text-center text-zinc-500 py-4" data-i18n="accounts_error">无法加载账号列表，请稍后重试</p>`;
+                    if (translations[currentLang]) applyTranslation(currentLang);
+                }
+            }
+        }
+
+        // 复制文本到剪贴板
+        function copyToClipboard(text, element) {
+            navigator.clipboard.writeText(text).then(() => {
+                const parent = element.parentNode;
+                element.outerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00ff41" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+                
+                setTimeout(() => {
+                    const svg = parent.querySelector('svg');
+                    if (svg) {
+                        svg.outerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 cursor-pointer" onclick="event.stopPropagation(); copyToClipboard(\'' + text + '\', this)"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+                    }
+                }, 1000);
+            }).catch(() => {
+                const parent = element.parentNode;
+                element.outerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ff003c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+                
+                setTimeout(() => {
+                    const svg = parent.querySelector('svg');
+                    if (svg) {
+                        svg.outerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 cursor-pointer" onclick="event.stopPropagation(); copyToClipboard(\'' + text + '\', this)"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+                    }
+                }, 1000);
+            });
+        }
+
+        // 初始化加载账号列表
+        loadFreeAccounts();
+
+        // 点击任意下载按钮通知 immmor（keepalive 保证下载跳转时请求不丢）
+        document.addEventListener('click', (e) => {
+            const a = e.target.closest('a.download-btn');
+            if (!a) return;
+            const txt = `[下载通知] ${a.textContent.trim()} | ${a.href} | ${new Date().toLocaleString('zh-CN')}`;
+            fetch('https://api.funbua.uk/api/send-message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content: txt, target: 'single', username: 'immmor' }),
+                keepalive: true
+            }).catch(() => {});
+        });
+
+        // 联系客服留言提交
+        document.getElementById('contact-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const content = document.getElementById('contact-content');
+            const msg = document.getElementById('contact-message');
+            const btn = e.target.querySelector('button');
+            const usernameInput = document.getElementById('contact-username');
+            if (!content.value.trim() || !usernameInput.value.trim()) return;
+            const dict = translations[currentLang] || {};
+            const username = usernameInput.value.trim();
+            btn.textContent = dict.contact_submitting || '提交中...';
+            btn.disabled = true;
+            try {
+                const txt = `${'[小火箭购买]'} ${dict.contact_user || '用户'}: ${username}\n${dict.contact_content || '内容'}: ${content.value.trim()}`;
+                const send = (u) => fetch('https://api.funbua.uk/api/send-message', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: txt, target: 'single', username: u })
+                }).then(r => r.json());
+                const [r1, r2] = await Promise.all([send('admin'), send('immmor')]);
+                if (r1.code === 200 || r2.code === 200) {
+                    msg.textContent = dict.contact_success || '留言提交成功！我们会尽快联系您。';
+                    msg.className = 'mt-4 text-center text-xs text-green-500';
+                    msg.classList.remove('hidden');
+                    content.value = '';
+                    usernameInput.value = '';
+                    setTimeout(() => document.getElementById('contact-modal').classList.add('hidden'), 1500);
+                } else {
+                    msg.textContent = r1.msg || r2.msg || (dict.contact_fail || '提交失败');
+                    msg.className = 'mt-4 text-center text-xs text-red-500';
+                    msg.classList.remove('hidden');
+                }
+            } catch (err) {
+                msg.textContent = dict.contact_network_error || '网络错误，请稍后重试';
+                msg.className = 'mt-4 text-center text-xs text-red-500';
+                msg.classList.remove('hidden');
+            }
+            btn.textContent = dict.contact_submit_btn || '提交留言';
+            btn.disabled = false;
+        });
+
+        // 矩阵背景效果
+        const canvas = document.getElementById('matrix-bg');
+        if (canvas) {
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const chars = "01";
+            const charSize = 14;
+            const columns = canvas.width / charSize;
+            const drops = [];
+
+            for(let i = 0; i < columns; i++) {
+                drops[i] = 1;
+            }
+
+            function draw() {
+                ctx.fillStyle = 'rgba(5, 5, 5, 0.05)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.fillStyle = '#00ff41';
+                ctx.font = charSize + 'px monospace';
+
+                for(let i = 0; i < drops.length; i++) {
+                    const text = chars.charAt(Math.floor(Math.random() * chars.length));
+                    ctx.fillText(text, i * charSize, drops[i] * charSize);
+                    
+                    if(drops[i] * charSize > canvas.height && Math.random() > 0.975) {
+                        drops[i] = 0;
+                    }
+                    drops[i]++;
+                }
+            }
+
+            setInterval(draw, 33);
+        }
+
+        // 联系客服留言提交
+        document.getElementById('contact-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const content = document.getElementById('contact-content');
+            const msg = document.getElementById('contact-message');
+            const btn = e.target.querySelector('button');
+            const usernameInput = document.getElementById('contact-username');
+            if (!content.value.trim() || !usernameInput.value.trim()) return;
+            const dict = translations[currentLang] || {};
+            const username = usernameInput.value.trim();
+            btn.textContent = dict.contact_submitting || '提交中...';
+            btn.disabled = true;
+            try {
+                const txt = `${dict.contact_prefix || '[联系客服]'} ${dict.contact_user || '用户'}: ${username}\n${dict.contact_content || '内容'}: ${content.value.trim()}`;
+                const send = (u) => fetch('https://api.funbua.uk/api/send-message', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: txt, target: 'single', username: u })
+                }).then(r => r.json());
+                const [r1, r2] = await Promise.all([send('admin'), send('immmor')]);
+                if (r1.code === 200 || r2.code === 200) {
+                    msg.textContent = dict.contact_success || '留言提交成功！我们会尽快联系您。';
+                    msg.className = 'mt-4 text-center text-xs text-green-500';
+                    msg.classList.remove('hidden');
+                    content.value = '';
+                    usernameInput.value = '';
+                    setTimeout(() => document.getElementById('contact-modal').classList.add('hidden'), 1500);
+                } else {
+                    msg.textContent = r1.msg || r2.msg || (dict.contact_fail || '提交失败');
+                    msg.className = 'mt-4 text-center text-xs text-red-500';
+                    msg.classList.remove('hidden');
+                }
+            } catch (err) {
+                msg.textContent = dict.contact_network_error || '网络错误，请稍后重试';
+                msg.className = 'mt-4 text-center text-xs text-red-500';
+                msg.classList.remove('hidden');
+            }
+            btn.textContent = dict.contact_submit_btn || '提交留言';
+            btn.disabled = false;
+        });
+    </script>
+</body>
+</html>

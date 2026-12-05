@@ -108,6 +108,38 @@ class Request {
     }
   }
 
+  /// 上报本机累计流量，服务端按设备差值汇总，返回账号维度用量快照。
+  Future<Map<String, dynamic>?> reportTraffic({
+    required double up,
+    required double down,
+  }) async {
+    final username = await preferences.getUsername();
+    final pToken = await preferences.getPToken();
+    final vToken = await preferences.getVToken();
+    if (username == null || username.isEmpty) return null;
+    if (pToken == null && vToken == null) return null;
+    try {
+      final response = await dio.put(
+        'https://api.funbua.uk/api/traffic/report',
+        data: {
+          'username': username,
+          'p_token': pToken,
+          'v_token': vToken,
+          'device_id': await preferences.getDeviceId(),
+          'up_total': up,
+          'down_total': down,
+        },
+        options: Options(responseType: ResponseType.json),
+      );
+      final data = response.data as Map<String, dynamic>;
+      if (data['code'] != 200) return null;
+      return data['data'] as Map<String, dynamic>?;
+    } catch (e) {
+      commonPrint.log('reportTraffic failed', logLevel: LogLevel.warning);
+      return null;
+    }
+  }
+
   final Map<String, IpInfo Function(Map<String, dynamic>)> _ipInfoSources = {
     'https://ipwho.is': IpInfo.fromIpWhoIsJson,
     'https://api.myip.com': IpInfo.fromMyIpJson,

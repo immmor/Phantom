@@ -39,6 +39,9 @@ Future<void> restoreCheckInBonus() async {
   checkInBonusTraffic.value = await preferences.getCheckInBonusTraffic() ?? 0;
 }
 
+/// 账号维度总流量（字节，服务端汇总所有设备）；为空时回退到本机缓存。
+final syncedTraffic = ValueNotifier<Traffic?>(null);
+
 /// 切换账号后重新加载该账号自己的本地数据（签到状态、已用流量、签到奖励）。
 /// 数据不会被清空，只是换成当前账号的那一份。
 Future<void> reloadAccountScopedCache(ProviderContainer container) async {
@@ -49,6 +52,9 @@ Future<void> reloadAccountScopedCache(ProviderContainer container) async {
   // 直接在原 notifier 上重新读取，避免 invalidate 后 init() 被
   // _initialized 短路而显示成 0。
   await container.read(cachedTrafficProvider.notifier).reload();
+  syncedTraffic.value = null;
+  // 登录/切换账号后立即同步一次账号总用量
+  await appController.reportTrafficUsage(force: true);
 }
 
 /// 登录 / 切换账号时下载订阅。
@@ -939,34 +945,39 @@ class UserCardWidget extends ConsumerWidget {
   }
 
   static Widget _buildTrafficRow(BuildContext context, WidgetRef ref, PhantomUserInfo userInfo) {
-    return ValueListenableBuilder<double>(
-      valueListenable: monthlyQuotaBytes,
-      builder: (context, baseMaxBytes, child) => Consumer(
-      builder: (context, ref, child) {
-        // 流量增量累加与限额判断已移到 controller.updateTraffic 数据层，
-        // 这里只做展示，避免卡片未挂载时流量漏记
-        final cachedTraffic = ref.watch(cachedTrafficProvider);
-        final usedBytes = cachedTraffic.up + cachedTraffic.down;
-        final maxBytes = baseMaxBytes + checkInBonusTraffic.value; // 总配额 = 后端月配额 + 签到奖励
-        final progress = maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
-        return Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.blue.withOpacity(0.25),
-                    Colors.indigo.withOpacity(0.25),
-                  ],
+    return AnimatedBuilder(
+      animation: Listenable.merge([monthlyQuotaBytes, syncedTraffic]),
+      builder: (context, child) => Consumer(
+        builder: (context, ref, child) {
+          // 流量增量累加与限额判断已移到 controller.updateTraffic 数据层，
+          // 这里只做展示，避免卡片未挂载时流量漏记
+          final cachedTraffic = ref.watch(cachedTrafficProvider);
+          final synced = syncedTraffic.value;
+          final up = synced?.up ?? cachedTraffic.up;
+          final down = synced?.down ?? cachedTraffic.down;
+          final usedBytes = up + down;
+          final maxBytes = monthlyQuotaBytes.value + checkInBonusTraffic.value; // 总配额 = 后端月配额 + 签到奖励
+          final progress =
+              maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
+          return Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.blue.withOpacity(0.25),
+                      Colors.indigo.withOpacity(0.25),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                borderRadius: BorderRadius.circular(12),
+                child: Icon(Icons.data_saver_off,
+                    color: Colors.blue.shade700, size: 22),
               ),
-              child: Icon(Icons.data_saver_off, color: Colors.blue.shade700, size: 22),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
+              const SizedBox(width: 16),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -977,7 +988,10 @@ class UserCardWidget extends ConsumerWidget {
                       children: [
                         Text(
                           appLocalizations.traffic,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
                                 color: context.colorScheme.onSurfaceVariant,
                               ),
                         ),
@@ -987,8 +1001,11 @@ class UserCardWidget extends ConsumerWidget {
                           color: context.colorScheme.onSurfaceVariant,
                         ),
                         Text(
-                          cachedTraffic.up.traffic.show,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          up.traffic.show,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
                                 color: context.colorScheme.onSurfaceVariant,
                               ),
                         ),
@@ -998,8 +1015,11 @@ class UserCardWidget extends ConsumerWidget {
                           color: context.colorScheme.onSurfaceVariant,
                         ),
                         Text(
-                          cachedTraffic.down.traffic.show,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          down.traffic.show,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
                                 color: context.colorScheme.onSurfaceVariant,
                               ),
                         ),
@@ -1027,9 +1047,9 @@ class UserCardWidget extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               _buildRenewalButton(context, ref, userInfo),
-          ],
-        );
-      },
+            ],
+          );
+        },
       ),
     );
   }

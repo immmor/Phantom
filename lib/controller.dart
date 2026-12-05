@@ -22,6 +22,7 @@ class AppController {
   late final WidgetRef _ref;
   bool isAttach = false;
   bool _trafficLimitDisconnected = false;
+  DateTime? _lastTrafficReportAt;
   int? _originalPrimaryColor; // 首次连接前用户设置的主题色，断开时恢复
 
   static AppController? _instance;
@@ -61,8 +62,6 @@ extension InitControllerExt on AppController {
       window?.hide();
     }
     await _handleFailedPreference();
-    await _handlerDisclaimer();
-    await _showCrashlyticsTip();
     await _connectCore();
     await _initCore();
     await _initStatus();
@@ -110,39 +109,6 @@ extension InitControllerExt on AppController {
           ),
         ) ??
         false;
-  }
-
-  Future<void> _showCrashlyticsTip() async {
-    if (!system.isAndroid) {
-      return;
-    }
-    if (_ref.read(appSettingProvider.select((state) => state.crashlyticsTip))) {
-      return;
-    }
-    await globalState.showMessage(
-      title: appLocalizations.dataCollectionTip,
-      cancelable: false,
-      message: TextSpan(text: appLocalizations.dataCollectionContent),
-    );
-    _ref
-        .read(appSettingProvider.notifier)
-        .update((state) => state.copyWith(crashlyticsTip: true));
-  }
-
-  Future<void> _handlerDisclaimer() async {
-    if (_ref.read(
-      appSettingProvider.select((state) => state.disclaimerAccepted),
-    )) {
-      return;
-    }
-    final isDisclaimerAccepted = await showDisclaimer();
-    if (!isDisclaimerAccepted) {
-      await handleExit();
-    }
-    _ref
-        .read(appSettingProvider.notifier)
-        .update((state) => state.copyWith(disclaimerAccepted: true));
-    return;
   }
 
   Future<void> _initStatus() async {
@@ -633,6 +599,8 @@ extension SetupControllerExt on AppController {
         _applyConnectionTheme(true);
       }
     } else {
+      // 断开连接时把本机累计流量补报一次
+      await reportTrafficUsage(force: true);
       await globalState.handleStop();
       _applyConnectionTheme(false);
       coreController.resetTraffic();
@@ -1216,10 +1184,43 @@ extension CommonControllerExt on AppController {
         await _ref
             .read(cachedTrafficProvider.notifier)
             .addTraffic(Traffic(up: deltaUp, down: deltaDown));
+        // 服务端快照 + 本次尚未上报的增量，保证卡片实时
+        final synced = syncedTraffic.value;
+        if (synced != null) {
+          syncedTraffic.value = Traffic(
+            up: synced.up + deltaUp,
+            down: synced.down + deltaDown,
+          );
+        }
+        await reportTrafficUsage();
       }
     }
     _ref.read(totalTrafficProvider.notifier).value = current;
     await _handleTrafficLimit();
+  }
+
+  /// 上报本机累计流量（服务端按设备差值汇总），默认 3 小时一次
+  Future<void> reportTrafficUsage({bool force = false}) async {
+    final now = DateTime.now();
+    if (!force &&
+        _lastTrafficReportAt != null &&
+        now.difference(_lastTrafficReportAt!) < const Duration(hours: 3)) {
+      return;
+    }
+    final cached = _ref.read(cachedTrafficProvider);
+    final data = await request.reportTraffic(up: cached.up, down: cached.down);
+    // 失败也记录时间，避免网络异常时每秒重试；下次 force 时会立即重试
+    _lastTrafficReportAt = now;
+    if (data == null) return;
+    final up = (data['up_total'] as num?)?.toDouble();
+    final down = (data['down_total'] as num?)?.toDouble();
+    if (up != null && down != null) {
+      syncedTraffic.value = Traffic(up: up, down: down);
+    }
+    final quota = data['monthly_quota'];
+    if (quota is num) {
+      await applyMonthlyQuota(quota);
+    }
   }
 
   /// 流量达到限额时自动断开连接
@@ -1227,7 +1228,9 @@ extension CommonControllerExt on AppController {
     if (_trafficLimitDisconnected) return;
     if (_ref.read(runTimeProvider) == null) return;
     final cached = _ref.read(cachedTrafficProvider);
-    final usedBytes = cached.up + cached.down;
+    final synced = syncedTraffic.value;
+    final usedBytes =
+        synced != null ? synced.up + synced.down : cached.up + cached.down;
     final maxBytes = monthlyQuotaBytes.value + checkInBonusTraffic.value;
     if (usedBytes < maxBytes) return;
     _trafficLimitDisconnected = true;

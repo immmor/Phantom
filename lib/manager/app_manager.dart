@@ -69,12 +69,19 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     commonPrint.log('$state');
     if (state == AppLifecycleState.resumed) {
       render?.resume();
+      // 回前台时同步一次账号总用量
+      unawaited(appController.reportTrafficUsage(force: true));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         appController.tryCheckIp();
         if (system.isAndroid) {
           appController.tryStartCore();
         }
       });
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      // 切后台/退出前补报本机累计流量
+      unawaited(appController.reportTrafficUsage(force: true));
     }
   }
 

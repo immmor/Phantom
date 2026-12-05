@@ -71,6 +71,8 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
       await restoreMonthlyQuota();
       // 恢复当前账号的签到奖励流量
       await restoreCheckInBonus();
+      // 启动时同步一次账号维度总用量
+      await appController.reportTrafficUsage(force: true);
     });
   }
 
@@ -274,7 +276,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
   Widget build(BuildContext context) {
     final isRunning = ref.watch(isStartProvider);
     final primary = context.colorScheme.primary;
-    // 连接态：主色向青绿色偏移，暗示在线状态
+    // 连接态：主色向青绿色偏移，暗示在线状态 
     final targetAccent = isRunning
         ? Color.lerp(primary, const Color(0xFF2DD4BF), 0.35) ?? primary
         : primary;

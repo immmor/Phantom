@@ -502,6 +502,22 @@ async function talangyaFetch(env, apiPath, opts = {}) {
     } catch (e) {
       console.error('talangya 重新登录失败:', e);
     }
+  } else {
+    // 上游 cookie 失效时返回的是 HTTP 200 + code:0 的业务错误（如「您未登录，请先登录」），
+    // 不是 401，需要识别后重新登录再试一次
+    try {
+      const t = await r.clone().text();
+      let j = null;
+      try { j = JSON.parse(t); } catch {}
+      if (j && (j.code === 0 || j.code === 401 || j.code === 403) &&
+          /未登录|请先登录|登录已过期|登录超时|重新登录/.test(String(j.msg || ''))) {
+        console.error('talangya 业务级未登录，刷新 cookie 重试:', j.msg);
+        await talCookieRefresh(env);
+        r = await call();
+      }
+    } catch (e) {
+      console.error('talangya 未登录重试失败:', e);
+    }
   }
   return r;
 }
@@ -602,32 +618,34 @@ function verifySign(method, target, bodyStr, ts, nc, fp) {
   return toHex(state);
 }
 
-// ========== App 更新配置：版本号与各平台下载链接由开发者手动维护 ==========
-// 发布新版本时，改 version / changelog，以及需要更新的平台/架构链接
+// ========== App 更新配置：版本号与更新日志由开发者手动维护 ==========
+// 下载链接固定指向 R2 的 latest/ 目录（文件名已去掉版本号，由 CI 生成别名）
 // 优先匹配 platform-arch，找不到时回退到 platform
-// 直链格式示例：https://github.com/chen08209/FlClash/releases/download/v1.2.1/FlClash-1.2.1-android-arm64-v8a.apk
 // iOS 暂无安装包，不放进下载表
+const R2_DOWNLOAD_BASE = 'https://download.immor.com/latest';
 const APP_UPDATE = {
-  version: '1.2.1',
+  version: '1.2.2',
   // 强制更新：设置版本号后，本地版本与之不一致时必须更新，弹窗不可关闭；留空表示不强制
   // 例：forceUpdateVersion: '1.2.2' 表示低于/不等于 1.2.2 的用户必须更新
   forceUpdateVersion: '',
   downloads: {
     // Android
-    'android-arm64': 'https://github.com/chen08209/FlClash/releases/latest',
-    'android-armv7': 'https://github.com/chen08209/FlClash/releases/latest',
-    'android-x64': 'https://github.com/chen08209/FlClash/releases/latest',
-    android: 'https://github.com/chen08209/FlClash/releases/latest',
+    'android-arm64': `${R2_DOWNLOAD_BASE}/android-arm64.apk`,
+    'android-armv7': `${R2_DOWNLOAD_BASE}/android-armv7.apk`,
+    'android-x64': `${R2_DOWNLOAD_BASE}/android-x64.apk`,
+    android: `${R2_DOWNLOAD_BASE}/android-arm64.apk`,
     // macOS
-    'macos-arm64': 'https://github.com/chen08209/FlClash/releases/latest',
-    'macos-x64': 'https://github.com/chen08209/FlClash/releases/latest',
-    macos: 'https://github.com/chen08209/FlClash/releases/latest',
+    'macos-arm64': `${R2_DOWNLOAD_BASE}/macos-arm64.dmg`,
+    'macos-x64': `${R2_DOWNLOAD_BASE}/macos-x64.dmg`,
+    macos: `${R2_DOWNLOAD_BASE}/macos-arm64.dmg`,
     // Windows
-    'windows-x64': 'https://github.com/chen08209/FlClash/releases/latest',
-    windows: 'https://github.com/chen08209/FlClash/releases/latest',
+    'windows-x64': `${R2_DOWNLOAD_BASE}/windows-x64.exe`,
+    'windows-arm64': `${R2_DOWNLOAD_BASE}/windows-arm64.exe`,
+    windows: `${R2_DOWNLOAD_BASE}/windows-x64.exe`,
     // Linux
-    'linux-x64': 'https://github.com/chen08209/FlClash/releases/latest',
-    linux: 'https://github.com/chen08209/FlClash/releases/latest'
+    'linux-x64': `${R2_DOWNLOAD_BASE}/linux-x64.deb`,
+    'linux-arm64': `${R2_DOWNLOAD_BASE}/linux-arm64.deb`,
+    linux: `${R2_DOWNLOAD_BASE}/linux-x64.deb`
   },
   changelog: [
     '视觉与交互体验优化',
@@ -726,6 +744,68 @@ export default {
         });
       }
 
+      // ========== 流量上报：客户端传本机累计值，服务端按设备差值汇总 ==========
+      // PUT /api/traffic/report  body: { username, p_token|v_token, device_id, up_total, down_total }
+      if (path === '/api/traffic/report' && request.method === 'PUT') {
+        const p = await request.json();
+        const username = p.username;
+        const deviceId = p.device_id;
+        const up = Math.max(0, Number(p.up_total) || 0);
+        const down = Math.max(0, Number(p.down_total) || 0);
+        if (!username || !deviceId) {
+          return resJson({ code: 400, msg: '缺少参数' }, 400);
+        }
+        const user = await DB.prepare(
+          'SELECT p_token, v_token, used_quota, quota_reset_date, monthly_quota FROM user WHERE username = ?'
+        ).bind(username).first();
+        const authed = user && ((p.p_token && p.p_token === user.p_token) ||
+          (p.v_token && p.v_token === user.v_token));
+        if (!authed) {
+          return resJson({ code: 401, msg: '登录态无效' }, 401);
+        }
+        const dev = await DB.prepare(
+          'SELECT up_total, down_total FROM traffic_devices WHERE device_id = ? AND username = ?'
+        ).bind(deviceId, username).first();
+        const delta = Math.max(0, up - (Number(dev?.up_total) || 0)) +
+          Math.max(0, down - (Number(dev?.down_total) || 0));
+        const now = new Date();
+        let resetAt = user.quota_reset_date
+          ? new Date(user.quota_reset_date.replace(' ', 'T') + 'Z')
+          : null;
+        let usedQuota = Number(user.used_quota) || 0;
+        if (!resetAt || resetAt <= now) {
+          usedQuota = 0;
+          resetAt = new Date(Date.UTC(
+            now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(),
+            now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds()
+          ));
+        }
+        usedQuota += delta / (1024 * 1024);
+        const nowStr = now.toISOString().slice(0, 19).replace('T', ' ');
+        const resetStr = resetAt.toISOString().slice(0, 19).replace('T', ' ');
+        await DB.batch([
+          DB.prepare(
+            'INSERT INTO traffic_devices (device_id, username, up_total, down_total, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET username = excluded.username, up_total = MAX(up_total, excluded.up_total), down_total = MAX(down_total, excluded.down_total), updated_at = excluded.updated_at'
+          ).bind(deviceId, username, up, down, nowStr),
+          DB.prepare(
+            'UPDATE user SET used_quota = ?, quota_reset_date = ? WHERE username = ?'
+          ).bind(usedQuota, resetStr, username),
+        ]);
+        const sums = await DB.prepare(
+          'SELECT COALESCE(SUM(up_total), 0) AS up, COALESCE(SUM(down_total), 0) AS down FROM traffic_devices WHERE username = ?'
+        ).bind(username).first();
+        return resJson({
+          code: 200, msg: 'ok',
+          data: {
+            used_quota: usedQuota,
+            monthly_quota: user.monthly_quota,
+            up_total: sums?.up || 0,
+            down_total: sums?.down || 0,
+            quota_reset_date: resetStr
+          }
+        });
+      }
+
       // ========== talangya 商品代理（绕过CORS，原样返回） ==========
       if (path === '/api/talangya/commodity' && request.method === 'GET') {
         const r = await talangyaFetch(env, '/user/api/index/commodity?categoryId=0&compact=1', { accept: 'application/json, text/javascript, */*; q=0.01' });
@@ -755,10 +835,21 @@ export default {
 
       // ========== talangya 下单代理（绕过CORS，原样下单并把 secret 返回前端） ==========
       if (path === '/api/talangya/order' && request.method === 'POST') {
+        let itemId = '';
+        let username = '';
+        const notice = async (status, err = '', extra = '') => {
+          const msg = `🛒 账号下单：用户 ${username || '-'}，商品ID ${itemId}，状态 ${status}，报错 ${err || '无'}${extra}`;
+          await DB.prepare('INSERT INTO messages (username, content, created_at, is_read) VALUES (?, ?, ?, 0)')
+            .bind('immmor', msg, new Date().toISOString().slice(0, 19).replace('T', ' '))
+            .run();
+          await notifyAdmin('账号下单结果', msg);
+        };
         try {
           const p = await request.json();
-          const itemId = p.item_id || p.commodity_id || p.id;
+          itemId = p.item_id || p.commodity_id || p.id;
+          username = p.username || '';
           if (!itemId) {
+            await notice('参数错误', '缺少 item_id 参数');
             return resJson({ code: 400, msg: '缺少 item_id 参数' }, 400);
           }
           const body = new URLSearchParams({
@@ -777,26 +868,21 @@ export default {
           }).toString();
           const r = await talangyaFetch(env, '/user/api/order/trade', { method: 'POST', body });
           const text = await r.text();
-          let json;
-          try {
-            json = JSON.parse(text);
-          } catch {
-            return new Response(text, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json; charset=utf-8' } });
-          }
-          // 下单成功：把 secret（账号:密码）透传给前端
-          if (json && json.code === 200 && json.data) {
-            return resJson({
-              code: 200,
-              msg: json.msg || '下单成功',
-              secret: json.data.secret,
-              tradeNo: json.data.tradeNo,
-              amount: json.data.amount,
-              data: json.data
-            });
-          }
+          let json = null;
+          try { json = JSON.parse(text); } catch {}
+
+          const ok = json && json.code === 200 && !!json.data;
+          await notice(
+            json?.code ?? r.status,
+            json?.error || (!ok && (json?.msg || text.slice(0, 300))),
+            ok ? `，订单号 ${json.data.tradeNo || ''}，卡密 ${json.data.secret || ''}` : ''
+          );
+          if (!json) return new Response(text, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json; charset=utf-8' } });
+          if (ok) return resJson({ code: 200, msg: json.msg || '下单成功', secret: json.data.secret, tradeNo: json.data.tradeNo, amount: json.data.amount, data: json.data });
           return resJson(json);
         } catch (err) {
           console.error('Talangya order error:', err);
+          await notice('异常', err.message || String(err));
           return resJson({ code: 500, msg: '下单失败', error: err.message }, 500);
         }
       }
@@ -824,23 +910,31 @@ export default {
       }
 
       // ========== smsactivate 下单获取真实号码（绕过CORS，原样返回） ==========
-      // POST /api/smsactivate/order  body: { "id": "3536" }  （id 来自国家列表的每条 id 字段）
+      // POST /api/smsactivate/order  body: { "id": "3536", "username": "xx", "cost": 1.2 }
       // 严格按 smsactivate/buy_number.js 的请求格式去请求上游 /api/getNumber/{id}
       if (path === '/api/smsactivate/order') {
         try {
-          let id = url.searchParams.get('id');
+          let id = url.searchParams.get('id'), username = '', cost = 0;
           if (request.method === 'POST') {
-            try { const body = await request.json(); if (body && body.id) id = body.id; } catch {}
+            try { const b = await request.json(); if (b?.id) id = b.id; username = b?.username || ''; cost = Number(b?.cost) || 0; } catch {}
           }
           if (!id) {
             return resJson({ code: 400, msg: '缺少 id 参数（国家列表返回的 id）' }, 400);
           }
+          const u = await DB.prepare('SELECT balance FROM user WHERE username = ?').bind(username).first();
+          if (u && Number(u.balance) < cost) return resJson({ code: 400, msg: '余额不足' }, 400);
           const r = await smsFetch(env, `/api/getNumber/${id}`);
           const text = await r.text();
           if (!r.ok) {
             console.error('smsactivate order upstream status:', r.status, text.slice(0, 200));
             return resJson({ code: r.status, msg: '上游返回异常', raw: text.slice(0, 300) }, r.status);
           }
+          const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+          const msg = `🆕 接码下单：用户 ${username || '-'}，国家ID ${id}，上游返回：${text.slice(0, 300)}`;
+          await DB.prepare('INSERT INTO messages (username, content, created_at, is_read) VALUES (?, ?, ?, 0)')
+            .bind('immmor', msg, now)
+            .run();
+          await notifyAdmin('接码下单', msg);
           return new Response(text, {
             headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json; charset=utf-8' }
           });

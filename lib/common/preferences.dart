@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:fl_clash/models/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'constant.dart';
 
 final _usernameKey = 'username';
+
+final _deviceIdKey = 'deviceId';
 
 class Preferences {
   static Preferences? _instance;
@@ -178,6 +181,17 @@ class Preferences {
   Future<String?> getVExpireDate() async {
     final preferences = await sharedPreferencesCompleter.future;
     return preferences?.getString('vExpireDate');
+  }
+
+  Future<String> getDeviceId() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    var id = preferences?.getString(_deviceIdKey);
+    if (id == null || id.isEmpty) {
+      id =
+          '${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}${Random().nextInt(0x7fffffff).toRadixString(16)}';
+      await preferences?.setString(_deviceIdKey, id);
+    }
+    return id;
   }
 
   Future<String?> getUsername() async {
