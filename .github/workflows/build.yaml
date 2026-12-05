@@ -194,8 +194,11 @@ jobs:
           pick '*macos-amd64*.dmg' macos-x64.dmg
           pick '*windows-amd64*.exe' windows-x64.exe
           pick '*windows-arm64*.exe' windows-arm64.exe
+          pick '*windows-amd64*.zip' windows-x64.zip
+          pick '*windows-arm64*.zip' windows-arm64.zip
           pick '*linux-amd64*.deb' linux-x64.deb
           pick '*linux-arm64*.deb' linux-arm64.deb
+          pick '*linux-amd64*.AppImage' linux-x64.AppImage
 
       - name: Upload to Cloudflare R2
         env:
