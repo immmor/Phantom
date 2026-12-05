@@ -160,7 +160,7 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: Phantom-1.2.1-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}
+          name: Phantom-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}
           path: ./dist
           overwrite: true
 
