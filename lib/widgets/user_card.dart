@@ -8,6 +8,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/controller.dart';
 import 'package:fl_clash/models/common.dart';
 import 'package:fl_clash/models/profile.dart';
+import 'package:fl_clash/pages/support_chat.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/widgets/webview_page.dart';
@@ -757,6 +758,13 @@ class PhantomUserInfo {
   }
 }
 
+/// 打开 VIP 购买 / 续费弹窗，供其他页面（如代理页）跳转后直接唤起。
+void showVipPurchaseSheet(BuildContext context, WidgetRef ref) {
+  final userInfo = ref.read(phantomHomeProvider).value ??
+      PhantomUserInfo(username: '');
+  UserCardWidget._showVipBottomSheet(context, ref, userInfo);
+}
+
 class UserCardWidget extends ConsumerWidget {
   const UserCardWidget({super.key});
 
@@ -935,6 +943,11 @@ class UserCardWidget extends ConsumerWidget {
                               const SizedBox(height: 10),
                               Row(
                                 children: [
+                                  _buildSupportButton(
+                                    context,
+                                    userInfo.username,
+                                  ),
+                                  const SizedBox(width: 8),
                                   _buildMessageButton(context, ref),
                                   const SizedBox(width: 8),
                                   _buildCheckInButton(context, ref, isTodayChecked),
@@ -1077,6 +1090,37 @@ class UserCardWidget extends ConsumerWidget {
         debugPrint('刷新免费节点失败：$e');
       }
     }
+  }
+
+  static Widget _buildSupportButton(
+    BuildContext context,
+    String username,
+  ) {
+    return TapScale(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SupportChatPage(username: username),
+          ),
+        );
+      },
+      child: Tooltip(
+        message: appLocalizations.customerSupport,
+        child: Container(
+          height: 28,
+          width: 28,
+          decoration: BoxDecoration(
+            color: Colors.teal,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Icon(
+            Icons.support_agent,
+            color: Colors.white,
+            size: 16,
+          ),
+        ),
+      ),
+    );
   }
 
   static Widget _buildMessageButton(BuildContext context, WidgetRef ref) {

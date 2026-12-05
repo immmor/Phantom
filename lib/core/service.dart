@@ -22,6 +22,9 @@ class CoreService extends CoreHandlerInterface {
 
   Process? _process;
 
+  /// 主动关闭内核时置为 true，避免 socket 关闭被误判为崩溃事件
+  bool _isShuttingDown = false;
+
   factory CoreService() {
     _instance ??= CoreService._internal();
     return _instance!;
@@ -70,6 +73,7 @@ class CoreService extends CoreHandlerInterface {
 
   Future<void> _attachSocket(Socket socket) async {
     await _destroySocket();
+    _isShuttingDown = false;
     _socketCompleter.complete(socket);
     socket
         .transform(uint8ListToListIntConverter)
@@ -88,6 +92,9 @@ class CoreService extends CoreHandlerInterface {
   }
 
   void _handleInvokeCrashEvent() {
+    if (_isShuttingDown) {
+      return;
+    }
     coreEventManager.sendEvent(
       CoreEvent(type: CoreEventType.crash, data: 'socket done'),
     );
@@ -153,6 +160,7 @@ class CoreService extends CoreHandlerInterface {
       return false;
     }
     _shutdownCompleter = Completer();
+    _isShuttingDown = true;
     await _destroySocket();
     _clearCompleter();
     if (system.isWindows) {

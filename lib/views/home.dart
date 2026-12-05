@@ -436,10 +436,29 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
     final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
     final networkDetection = ref.watch(networkDetectionProvider);
     final ipInfo = networkDetection.ipInfo;
+    final traffics = ref.watch(trafficsProvider).list;
+    final lastTraffic = traffics.isEmpty ? null : traffics.last;
+    final up = (lastTraffic?.up ?? 0).traffic;
+    final down = (lastTraffic?.down ?? 0).traffic;
+    final speedText =
+        '↑ ${up.value}${up.unit}/s   ↓ ${down.value}${down.unit}/s';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            speedText,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              letterSpacing: 0.2,
+              color:
+                  context.colorScheme.onSurfaceVariant.withValues(alpha: 0.78),
+            ),
+          ),
+        ),
         GlassSurface(
           borderRadius: BorderRadius.circular(18),
           blur: 18,

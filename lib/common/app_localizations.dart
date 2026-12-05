@@ -23,7 +23,7 @@ const _extra = <String, List<String>>{
   'lastLoginTime': ['上次登录时间', 'Last login', '最終ログイン', 'Последний вход', '마지막 로그인', 'Último inicio de sesión', 'Lần đăng nhập trước', 'آخر تسجيل دخول'],
   'lastCheckInTime': ['上次签到时间', 'Last check-in', '最終チェックイン', 'Последняя отметка', '마지막 체크인', 'Último check-in', 'Lần điểm danh trước', 'آخر تسجيل حضور'],
   'login': ['登录', 'Log in', 'ログイン', 'Войти', '로그인', 'Iniciar sesión', 'Đăng nhập', 'تسجيل الدخول'],
-  'logout': ['退出登录', 'Log out', 'ログアウト', 'Выйти', '로그아웃', 'Cerrar sesión', 'Đăng xuất', 'تسجيل الخروج'],
+  'logout': ['退出', 'Log out', 'ログアウト', 'Выйти', '로그아웃', 'Cerrar sesión', 'Đăng xuất', 'تسجيل الخروج'],
   'confirmLogoutTitle': ['确认退出', 'Confirm logout', 'ログアウトの確認', 'Подтверждение выхода', '로그아웃 확인', 'Confirmar cierre de sesión', 'Xác nhận đăng xuất', 'تأكيد تسجيل الخروج'],
   'confirmLogoutBody': ['确定要退出登录吗？', 'Are you sure you want to log out?', 'ログアウトしてもよろしいですか？', 'Вы уверены, что хотите выйти?', '로그아웃하시겠습니까?', '¿Seguro que quieres cerrar sesión?', 'Bạn có chắc muốn đăng xuất không?', 'هل أنت متأكد من تسجيل الخروج؟'],
   'logoutButton': ['退出', 'Log out', 'ログアウト', 'Выйти', '로그아웃', 'Salir', 'Thoát', 'خروج'],
@@ -158,6 +158,14 @@ const _extra = <String, List<String>>{
   'loginError': ['登录出错：', 'Login error: ', 'ログインエラー：', 'Ошибка входа: ', '로그인 오류: ', 'Error de inicio de sesión: ', 'Lỗi đăng nhập: ', 'خطأ في تسجيل الدخول: '],
   'vipNodes': ['VIP节点', 'VIP node', 'VIPノード', 'VIP-узел', 'VIP 노드', 'Nodo VIP', 'Nút VIP', 'عقدة VIP'],
   'freeNodes': ['免费节点', 'Free node', '無料ノード', 'Бесплатный узел', '무료 노드', 'Nodo gratuito', 'Nút miễn phí', 'عقدة مجانية'],
+  'vipRequiredTip': ['VIP 节点需开通会员后使用', 'VIP nodes require an active membership', 'VIPノードは会員登録後にご利用いただけます', 'VIP-узлы доступны после оформления подписки', 'VIP 노드는 멤버십 가입 후 사용할 수 있습니다', 'Los nodos VIP requieren una membresía activa', 'Nút VIP cần đăng ký hội viên để sử dụng', 'تتطلب عقد VIP تفعيل العضوية'],
+  'goSubscribe': ['去开通', 'Subscribe', '登録する', 'Оформить', '가입하기', 'Suscribirse', 'Đăng ký', 'اشترك'],
+
+  // 客服
+  'customerSupport': ['客服', 'Support', 'サポート', 'Поддержка', '고객센터', 'Soporte', 'Hỗ trợ', 'الدعم'],
+  'supportTitle': ['客服', 'Support', 'サポート', 'Поддержка', '고객센터', 'Soporte', 'Hỗ trợ', 'الدعم'],
+  'supportWelcome': ['您好，请问有什么可以帮您？', 'Hello, how can we help you?', 'こんにちは。どのようなご用件でしょうか？', 'Здравствуйте! Чем мы можем помочь?', '안녕하세요. 무엇을 도와드릴까요?', 'Hola, ¿en qué podemos ayudarte?', 'Xin chào, chúng tôi có thể giúp gì cho bạn?', 'مرحبًا، كيف يمكننا مساعدتك؟'],
+  'supportInputHint': ['请输入消息', 'Type a message', 'メッセージを入力', 'Введите сообщение', '메시지를 입력하세요', 'Escribe un mensaje', 'Nhập tin nhắn', 'اكتب رسالة'],
 
   // 流量包
   'trafficPack': ['流量包', 'Traffic packs', '流量パック', 'Пакеты трафика', '트래픽 패키지', 'Paquetes de tráfico', 'Gói lưu lượng', 'حزم البيانات'],
@@ -254,11 +262,17 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get exit => _tr('exit');
   String get loginEmptyFields => _tr('loginEmptyFields');
   String get loginMissingToken => _tr('loginMissingToken');
+  String get customerSupport => _tr('customerSupport');
+  String get supportTitle => _tr('supportTitle');
+  String get supportWelcome => _tr('supportWelcome');
+  String get supportInputHint => _tr('supportInputHint');
   String get loginTokenParseFailed => _tr('loginTokenParseFailed');
   String get loginFailed => _tr('loginFailed');
   String get loginError => _tr('loginError');
   String get vipNodes => _tr('vipNodes');
   String get freeNodes => _tr('freeNodes');
+  String get vipRequiredTip => _tr('vipRequiredTip');
+  String get goSubscribe => _tr('goSubscribe');
   String get trafficPack => _tr('trafficPack');
   String get days => _tr('days');
   String get buyTrafficSuccess => _tr('buyTrafficSuccess');

@@ -131,22 +131,26 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
         vExpireDate != null &&
         DateTime.tryParse(vExpireDate)?.isAfter(DateTime.now()) == true;
 
+    // 免费节点：所有用户都保存
+    final freeProfile = await _addProfile(
+      container,
+      'https://api.immmor.com/free/clash?username=${Uri.encodeComponent(username ?? '')}',
+      appLocalizations.freeNodes,
+      !isVip,
+    );
+    // 会员：额外保存 VIP 节点并激活
     if (isVip) {
-      // 会员：下载两个节点，激活会员节点
-      await _addProfile(
+      final vipProfile = await _addProfile(
         container,
-        'https://api.immmor.com/vip/clash?v=${Uri.encodeComponent(vToken ?? '')}',
+        'https://api.immmor.com/vip/clash?v=${Uri.encodeComponent(vToken)}',
         appLocalizations.vipNodes,
         true,
       );
-    } else {
-      // 非会员：只下载免费节点并激活
-      await _addProfile(
-        container,
-        'https://api.immmor.com/free/clash?username=${Uri.encodeComponent(username ?? '')}',
-        appLocalizations.freeNodes,
-        true,
-      );
+      // VIP 订阅下载失败时回退到免费节点
+      if (vipProfile == null && freeProfile != null) {
+        container.read(currentProfileIdProvider.notifier).value =
+            freeProfile.id;
+      }
     }
   }
 
@@ -164,8 +168,8 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
     }
   }
 
-  Future<void> _addProfile(ProviderContainer container, String url, String label, bool autoSelect) async {
-    await addProfileDirect(container, url, label, autoSelect: autoSelect);
+  Future<Profile?> _addProfile(ProviderContainer container, String url, String label, bool autoSelect) async {
+    return addProfileDirect(container, url, label, autoSelect: autoSelect);
   }
 
   void _error(String msg) {

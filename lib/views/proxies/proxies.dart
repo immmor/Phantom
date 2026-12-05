@@ -30,19 +30,20 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
   );
   bool _isTab = false;
   bool _isSearching = false;
+  bool _switchingProfile = false;
+  final Set<bool> _attemptedLoad = {};
 
   List<Widget> _buildActions() {
     return [
       IconButton(
         onPressed: () async {
           final profiles = ref.read(profilesProvider);
-          final currentId = ref.read(currentProfileIdProvider);
           await appController.loadingRun(() async {
+            // 手动刷新：免费 / VIP 订阅都重新拉取一次
             for (final p in profiles) {
-              if (p.id == currentId && p.type == ProfileType.url) {
-                // 重新请求当前订阅链接
+              if (p.type == ProfileType.url &&
+                  (_isFreeProfile(p) || _isVipProfile(p))) {
                 await appController.updateProfile(p);
-                break;
               }
             }
             await appController.updateGroups();
@@ -116,6 +117,188 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
           ),
         ),
       ],
+    );
+  }
+
+  bool _isFreeProfile(Profile profile) =>
+      profile.url.contains('/free/clash') ||
+      profile.label == appLocalizations.freeNodes;
+
+  bool _isVipProfile(Profile profile) =>
+      profile.url.contains('/vip/clash') ||
+      profile.label == appLocalizations.vipNodes;
+
+  Profile? _findProfile({required bool vip}) {
+    for (final profile in ref.read(profilesProvider)) {
+      if (vip ? _isVipProfile(profile) : _isFreeProfile(profile)) {
+        return profile;
+      }
+    }
+    return null;
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _showVipUpgrade() async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(appLocalizations.vipNodes),
+        content: Text(appLocalizations.vipRequiredTip),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(appLocalizations.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(appLocalizations.goSubscribe),
+          ),
+        ],
+      ),
+    );
+    if (go == true && mounted) {
+      // 跳转到「我的」页，并直接唤起 VIP 购买弹窗
+      ref.read(currentPageLabelProvider.notifier).value = PageLabel.mine;
+      showVipPurchaseSheet(context, ref);
+    }
+  }
+
+  /// 切换到免费 / VIP 订阅；订阅不存在时按需下载。
+  Future<void> _switchNodeProfile({required bool vip}) async {
+    if (_switchingProfile) return;
+    final existing = _findProfile(vip: vip);
+    if (existing != null) {
+      if (ref.read(currentProfileIdProvider) != existing.id) {
+        ref.read(currentProfileIdProvider.notifier).value = existing.id;
+      }
+      return;
+    }
+
+    final username = await preferences.getUsername();
+    if (username == null || username.isEmpty) {
+      _showSnack(appLocalizations.needLogin);
+      return;
+    }
+
+    final vToken = await preferences.getVToken();
+    final vExpireDate = await preferences.getVExpireDate();
+    final isVip = vToken != null &&
+        vToken.isNotEmpty &&
+        vExpireDate != null &&
+        (DateTime.tryParse(vExpireDate)?.isAfter(DateTime.now()) ?? false);
+
+    if (vip && !isVip) {
+      _showVipUpgrade();
+      return;
+    }
+
+    // 订阅链接只在首次需要时拉取，之后失败也不再重复请求
+    if (!_attemptedLoad.add(vip)) {
+      _showSnack(appLocalizations.networkError);
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() => _switchingProfile = true);
+    try {
+      final profile = await addProfileDirect(
+        ProviderScope.containerOf(context),
+        vip
+            ? 'https://api.immmor.com/vip/clash?v=${Uri.encodeComponent(vToken ?? '')}'
+            : 'https://api.immmor.com/free/clash?username=${Uri.encodeComponent(username)}',
+        vip ? appLocalizations.vipNodes : appLocalizations.freeNodes,
+        autoSelect: false,
+      );
+      if (profile != null) {
+        ref.read(currentProfileIdProvider.notifier).value = profile.id;
+      } else {
+        _showSnack(appLocalizations.networkError);
+      }
+    } finally {
+      if (mounted) setState(() => _switchingProfile = false);
+    }
+  }
+
+  Widget _buildNodeTab(
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final colorScheme = context.colorScheme;
+    final accent = colorScheme.primary;
+    return GestureDetector(
+      onTap: _switchingProfile ? null : onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? accent.withValues(alpha: 0.1) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected
+                ? accent.withValues(alpha: 0.35)
+                : colorScheme.outline.withValues(alpha: 0.12),
+          ),
+        ),
+        child: _switchingProfile && selected
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? accent : colorScheme.onSurfaceVariant,
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildNodeTabs() {
+    final profiles = ref.watch(profilesProvider);
+    final currentId = ref.watch(currentProfileIdProvider);
+    if (profiles.isEmpty) return const SizedBox.shrink();
+    Profile? vipProfile;
+    for (final profile in profiles) {
+      if (_isVipProfile(profile)) {
+        vipProfile = profile;
+        break;
+      }
+    }
+    final isVipSelected = vipProfile != null && currentId == vipProfile.id;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildNodeTab(
+              appLocalizations.freeNodes,
+              selected: !isVipSelected,
+              onTap: () => _switchNodeProfile(vip: false),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _buildNodeTab(
+              appLocalizations.vipNodes,
+              selected: isVipSelected,
+              onTap: () => _switchNodeProfile(vip: true),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -193,6 +376,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
               ],
             ),
             const SizedBox(height: 16),
+            _buildNodeTabs(),
             Container(height: 1, color: outline.withValues(alpha: 0.12)),
           ],
         ),
@@ -270,10 +454,7 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 20,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
                   child: _buildHeader(isLoading),
                 ),
                 Expanded(child: body),

@@ -38,6 +38,7 @@ dependencies:
   ffi: ^2.1.4
   webdav_client: ^1.2.2
   dio: ^5.8.0+1
+  supabase_flutter: ^2.18.3
   win32: ^5.5.1
   re_editor: ^0.8.0
   re_highlight: ^0.0.3
