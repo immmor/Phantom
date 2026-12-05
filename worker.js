@@ -622,12 +622,12 @@ function verifySign(method, target, bodyStr, ts, nc, fp) {
 // 下载链接固定指向 R2 的 latest/ 目录（文件名已去掉版本号，由 CI 生成别名）
 // 优先匹配 platform-arch，找不到时回退到 platform
 // iOS 暂无安装包，不放进下载表
-const R2_DOWNLOAD_BASE = 'https://download.immor.com/latest';
+const R2_DOWNLOAD_BASE = 'https://download.funbua.uk/latest';
 const APP_UPDATE = {
-  version: '1.2.2',
+  version: '1.2.3',
   // 强制更新：设置版本号后，本地版本与之不一致时必须更新，弹窗不可关闭；留空表示不强制
   // 例：forceUpdateVersion: '1.2.2' 表示低于/不等于 1.2.2 的用户必须更新
-  forceUpdateVersion: '',
+  forceUpdateVersion: '1.2.3',
   downloads: {
     // Android
     'android-arm64': `${R2_DOWNLOAD_BASE}/android-arm64.apk`,
@@ -756,7 +756,7 @@ export default {
           return resJson({ code: 400, msg: '缺少参数' }, 400);
         }
         const user = await DB.prepare(
-          'SELECT p_token, v_token, used_quota, quota_reset_date, monthly_quota FROM user WHERE username = ?'
+          'SELECT p_token, v_token, used_quota, quota_reset_date, monthly_quota, bonus_quota_monthly, bonus_expire_monthly, bonus_quota_annual, bonus_expire_annual FROM user WHERE username = ?'
         ).bind(username).first();
         const authed = user && ((p.p_token && p.p_token === user.p_token) ||
           (p.v_token && p.v_token === user.v_token));
@@ -780,17 +780,48 @@ export default {
             now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds()
           ));
         }
+        // 基础额度 = 月配额 + 未过期的额外流量（MB）
+        const validDate = (v) => {
+          if (!v) return false;
+          const d = new Date(v.replace(' ', 'T') + 'Z');
+          return d > now;
+        };
+        const baseMb = (Number(user.monthly_quota) || 0) +
+          (validDate(user.bonus_expire_monthly) ? Number(user.bonus_quota_monthly) || 0 : 0) +
+          (validDate(user.bonus_expire_annual) ? Number(user.bonus_quota_annual) || 0 : 0);
+        const overflowBefore = Math.max(0, usedQuota - baseMb);
         usedQuota += delta / (1024 * 1024);
+        const overflowAfter = Math.max(0, usedQuota - baseMb);
+        // 超出基础额度的部分，按到期时间从早到晚扣临时流量包（GB）
+        let packDeltaGb = (overflowAfter - overflowBefore) / 1024;
         const nowStr = now.toISOString().slice(0, 19).replace('T', ' ');
         const resetStr = resetAt.toISOString().slice(0, 19).replace('T', ' ');
-        await DB.batch([
+        const batch = [
           DB.prepare(
             'INSERT INTO traffic_devices (device_id, username, up_total, down_total, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET username = excluded.username, up_total = MAX(up_total, excluded.up_total), down_total = MAX(down_total, excluded.down_total), updated_at = excluded.updated_at'
           ).bind(deviceId, username, up, down, nowStr),
+        ];
+        if (packDeltaGb > 0 && delta > 0) {
+          const packs = await DB.prepare(
+            'SELECT id, gb, used FROM traffic_packs WHERE username = ? AND expire > ? ORDER BY expire ASC, created_at ASC'
+          ).bind(username, nowStr).all();
+          for (const pack of packs.results || []) {
+            if (packDeltaGb <= 0) break;
+            const remain = Math.max(0, (Number(pack.gb) || 0) - (Number(pack.used) || 0));
+            if (remain <= 0) continue;
+            const take = Math.min(remain, packDeltaGb);
+            batch.push(
+              DB.prepare('UPDATE traffic_packs SET used = used + ? WHERE id = ?').bind(take, pack.id)
+            );
+            packDeltaGb -= take;
+          }
+        }
+        batch.push(
           DB.prepare(
-            'UPDATE user SET used_quota = ?, quota_reset_date = ? WHERE username = ?'
-          ).bind(usedQuota, resetStr, username),
-        ]);
+            'UPDATE user SET used_quota = ?, quota_reset_date = ?, temp_traffic_used = COALESCE((SELECT SUM(used) FROM traffic_packs WHERE username = ? AND expire > ?), 0) WHERE username = ?'
+          ).bind(usedQuota, resetStr, username, nowStr, username)
+        );
+        await DB.batch(batch);
         const sums = await DB.prepare(
           'SELECT COALESCE(SUM(up_total), 0) AS up, COALESCE(SUM(down_total), 0) AS down FROM traffic_devices WHERE username = ?'
         ).bind(username).first();
@@ -2735,10 +2766,15 @@ export default {
           if (vorders.length > 50) vorders = vorders.slice(0, 50);
           const vordersStr = JSON.stringify(vorders);
 
-          const result = await DB
-            .prepare('UPDATE user SET balance = balance - ?, temp_traffic_quota = ?, temp_traffic_used = ?, data_expire_date = ?, data_token = ?, data_link_clash = ?, data_link_v2ray = ?, vorders = ? WHERE username = ?')
-            .bind(addPrice, newQuota, newUsed, newExpire, dToken, clashUrl, v2rayUrl, vordersStr, username)
-            .run();
+          const packId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          const createdAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+          const batchResult = await DB.batch([
+            DB.prepare('UPDATE user SET balance = balance - ?, temp_traffic_quota = ?, temp_traffic_used = ?, data_expire_date = ?, data_token = ?, data_link_clash = ?, data_link_v2ray = ?, vorders = ? WHERE username = ?')
+              .bind(addPrice, newQuota, newUsed, newExpire, dToken, clashUrl, v2rayUrl, vordersStr, username),
+            DB.prepare('INSERT INTO traffic_packs (id, username, gb, used, days, price, expire, created_at) VALUES (?, ?, ?, 0, ?, ?, ?, ?)')
+              .bind(packId, username, addGb, expDays, addPrice, newExpire, createdAt),
+          ]);
+          const result = batchResult[0];
 
           if (result.success && result.meta.changes > 0) {
             const nowTime = new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -2862,6 +2898,10 @@ export default {
           const expireDate = user.data_expire_date ? new Date(user.data_expire_date.replace(' ', 'T') + 'Z') : null;
           const isTrafficValid = !!(expireDate && expireDate > now);
           const daysRemaining = isTrafficValid ? Math.max(0, Math.ceil((expireDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))) : 0;
+          const nowStr = now.toISOString().slice(0, 19).replace('T', ' ');
+          const packs = await DB.prepare(
+            'SELECT id, gb, used, days, expire, created_at FROM traffic_packs WHERE username = ? AND expire > ? ORDER BY expire ASC, created_at ASC'
+          ).bind(username, nowStr).all();
 
           return resJson({
             code: 200, msg: '查询成功',
@@ -2874,7 +2914,8 @@ export default {
               temp_traffic_quota: user.temp_traffic_quota,
               temp_traffic_used: user.temp_traffic_used,
               is_traffic_valid: isTrafficValid,
-              days_remaining: daysRemaining
+              days_remaining: daysRemaining,
+              packs: packs.results || []
             }
           });
         } catch (err) {

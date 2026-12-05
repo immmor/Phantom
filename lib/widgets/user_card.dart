@@ -39,6 +39,90 @@ Future<void> restoreCheckInBonus() async {
   checkInBonusTraffic.value = await preferences.getCheckInBonusTraffic() ?? 0;
 }
 
+class TrafficPackInfo {
+  final String id;
+  final double gb;
+  final double used;
+  final DateTime? expire;
+
+  const TrafficPackInfo({
+    required this.id,
+    required this.gb,
+    required this.used,
+    this.expire,
+  });
+
+  double get remainGb => (gb - used).clamp(0, double.infinity);
+
+  String get expireShow {
+    final date = expire?.toLocal();
+    if (date == null) return '';
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${date.year}-${two(date.month)}-${two(date.day)}';
+  }
+}
+
+/// 临时流量包明细（服务端按包记录）。
+final tempTrafficPacks = ValueNotifier<List<TrafficPackInfo>>([]);
+
+/// 临时流量包剩余额度（字节），由 /api/traffic-status 同步。
+final tempTrafficBytes = ValueNotifier<double>(0.0);
+
+/// 同步临时流量包的剩余额度；过期或无包时归零。
+Future<void> refreshTempTraffic() async {
+  final username = await preferences.getUsername();
+  if (username == null) {
+    tempTrafficBytes.value = 0;
+    return;
+  }
+  try {
+    final dio = Dio()
+      ..httpClientAdapter = IOHttpClientAdapter(
+        createHttpClient: () {
+          final client = HttpClient();
+          client.findProxy = (uri) => 'DIRECT';
+          client.badCertificateCallback = (_, host, cert) => true;
+          return client;
+        },
+      );
+    final res = await dio.get(
+      'https://api.immmor.com/api/traffic-status',
+      queryParameters: {'username': username},
+    );
+    final data = res.data['data'];
+    final valid = data?['is_traffic_valid'] == true;
+    final quota = (data?['temp_traffic_quota'] as num?)?.toDouble() ?? 0;
+    final used = (data?['temp_traffic_used'] as num?)?.toDouble() ?? 0;
+    final remainGb = valid ? (quota - used).clamp(0, double.infinity) : 0.0;
+    final packs = <TrafficPackInfo>[];
+    for (final item in (data?['packs'] as List? ?? const [])) {
+      if (item is! Map) continue;
+      final expireStr = item['expire']?.toString();
+      packs.add(
+        TrafficPackInfo(
+          id: item['id']?.toString() ?? '',
+          gb: (item['gb'] as num?)?.toDouble() ?? 0,
+          used: (item['used'] as num?)?.toDouble() ?? 0,
+          expire: expireStr == null
+              ? null
+              : DateTime.tryParse('${expireStr.replaceFirst(' ', 'T')}Z'),
+        ),
+      );
+    }
+    tempTrafficPacks.value = packs;
+    tempTrafficBytes.value = packs.isNotEmpty
+        ? packs.fold<double>(0, (sum, pack) => sum + pack.remainGb) *
+            1024 * 1024 * 1024
+        : remainGb * 1024 * 1024 * 1024;
+    debugPrint(
+      '[traffic] status code=${res.data['code']} valid=$valid '
+      'quota=$quota used=$used remain=${remainGb}GB packs=${packs.length}',
+    );
+  } catch (e) {
+    debugPrint('同步临时流量失败：$e');
+  }
+}
+
 /// 账号维度总流量（字节，服务端汇总所有设备）；为空时回退到本机缓存。
 final syncedTraffic = ValueNotifier<Traffic?>(null);
 
@@ -103,6 +187,42 @@ Future<Profile?> addProfileDirect(
 const Color _gold = Color(0xFFD4AF37);
 const Color _goldDark = Color(0xFFB8860B);
 
+class _TrafficPackOption {
+  final int gb;
+  final int days;
+  final double price;
+
+  const _TrafficPackOption(this.gb, this.days, this.price);
+}
+
+const _trafficPackOptions = [
+  _TrafficPackOption(10, 7, 9),
+  _TrafficPackOption(10, 30, 12),
+  _TrafficPackOption(10, 90, 18),
+  _TrafficPackOption(30, 7, 18),
+  _TrafficPackOption(30, 30, 25),
+  _TrafficPackOption(30, 90, 35),
+  _TrafficPackOption(100, 7, 45),
+  _TrafficPackOption(100, 30, 59),
+  _TrafficPackOption(100, 90, 79),
+];
+
+/// 限制最大高度、超出后可滚动的弹窗内容容器。
+class _ScrollableSheet extends StatelessWidget {
+  final Widget child;
+  final double maxHeight;
+
+  const _ScrollableSheet({required this.child, required this.maxHeight});
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SingleChildScrollView(child: child),
+    );
+  }
+}
+
 final phantomHomeProvider = FutureProvider<PhantomUserInfo?>((ref) async {
   final username = await preferences.getUsername();
   if (username == null) return null;
@@ -116,6 +236,8 @@ final phantomHomeProvider = FutureProvider<PhantomUserInfo?>((ref) async {
   }
 
   final startDate = await syncVipStartDate(expireDate);
+
+  await refreshTempTraffic();
 
   return PhantomUserInfo(
     username: username,
@@ -250,8 +372,61 @@ Future<String?> renewVip(int duration) async {
   }
 }
 
-String? _renewErrorMessage(DioException e) {
-  final data = e.response?.data;
+/// 购买临时流量包：扣余额、叠加额度，成功后同步余额与剩余流量。
+Future<String?> buyTempTraffic({
+  required double gb,
+  required int days,
+  required double price,
+}) async {
+  final username = await preferences.getUsername();
+  if (username == null) return appLocalizations.userNotLoggedIn;
+  try {
+    final dio = Dio()
+      ..httpClientAdapter = IOHttpClientAdapter(
+        createHttpClient: () {
+          final client = HttpClient();
+          client.findProxy = (uri) => 'DIRECT';
+          client.badCertificateCallback = (_, host, cert) => true;
+          return client;
+        },
+      );
+    final pToken = await preferences.getPToken();
+    debugPrint(
+      '[traffic] buy temp: username=$username gb=$gb days=$days '
+      'price=$price hasToken=${pToken != null}',
+    );
+    final res = await dio.put(
+      'https://api.immmor.com/api/buy-temp-traffic',
+      data: {
+        'username': username,
+        'gb': gb,
+        'days': days,
+        'price': price,
+        if (pToken != null) 'p_token': pToken,
+      },
+    );
+    debugPrint('[traffic] buy temp resp: ${res.data}');
+    if (res.data['code'] == 200) {
+      await preferences.setBalance(
+        (res.data['data']?['balance'] as num?)?.toDouble(),
+      );
+      await refreshTempTraffic();
+      return null;
+    }
+    return res.data['msg'] ?? appLocalizations.buyFailed;
+  } on DioException catch (e) {
+    debugPrint(
+      '[traffic] buy temp DioException: ${e.type} ${e.message} '
+      'status=${e.response?.statusCode} data=${e.response?.data}',
+    );
+    return _renewErrorMessage(e) ?? appLocalizations.networkError;
+  } catch (e) {
+    debugPrint('[traffic] buy temp error: $e');
+    return appLocalizations.networkError;
+  }
+}
+
+String? _renewErrorMessage(DioException e) {  final data = e.response?.data;
   if (data is Map) {
     final msg = data['msg'] ?? data['message'];
     if (msg != null) return msg.toString();
@@ -946,7 +1121,11 @@ class UserCardWidget extends ConsumerWidget {
 
   static Widget _buildTrafficRow(BuildContext context, WidgetRef ref, PhantomUserInfo userInfo) {
     return AnimatedBuilder(
-      animation: Listenable.merge([monthlyQuotaBytes, syncedTraffic]),
+      animation: Listenable.merge([
+        monthlyQuotaBytes,
+        syncedTraffic,
+        tempTrafficBytes,
+      ]),
       builder: (context, child) => Consumer(
         builder: (context, ref, child) {
           // 流量增量累加与限额判断已移到 controller.updateTraffic 数据层，
@@ -956,7 +1135,9 @@ class UserCardWidget extends ConsumerWidget {
           final up = synced?.up ?? cachedTraffic.up;
           final down = synced?.down ?? cachedTraffic.down;
           final usedBytes = up + down;
-          final maxBytes = monthlyQuotaBytes.value + checkInBonusTraffic.value; // 总配额 = 后端月配额 + 签到奖励
+          final maxBytes = monthlyQuotaBytes.value +
+              checkInBonusTraffic.value +
+              tempTrafficBytes.value; // 总配额 = 月配额 + 签到奖励 + 临时流量包
           final progress =
               maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
           return Row(
@@ -1085,21 +1266,68 @@ class UserCardWidget extends ConsumerWidget {
     );
   }
 
+  static Future<void> _buyTrafficPack(
+    BuildContext context,
+    _TrafficPackOption pack,
+  ) async {
+    final name = '${pack.gb}GB · ${pack.days}${appLocalizations.days}';
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(appLocalizations.trafficPack),
+        content: Text(
+          '${appLocalizations.buyTrafficConfirmText(name)}\n¥${pack.price.toStringAsFixed(0)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(appLocalizations.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(appLocalizations.confirm),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !context.mounted) return;
+    debugPrint('[traffic] confirm pack: ${pack.gb}GB ${pack.days}d ¥${pack.price}');
+    final container = ProviderScope.containerOf(context, listen: false);
+    Navigator.of(context).pop();
+    final msg = await buyTempTraffic(
+      gb: pack.gb.toDouble(),
+      days: pack.days,
+      price: pack.price,
+    );
+    debugPrint('[traffic] buy result: ${msg ?? 'success'}');
+    container.invalidate(phantomHomeProvider);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg ?? appLocalizations.buyTrafficSuccess),
+      ),
+    );
+  }
+
   static void _showVipBottomSheet(BuildContext context, WidgetRef ref, PhantomUserInfo userInfo) {
     // 打开弹窗时静默刷新余额，成功后弹窗内会自动显示新值
     refreshUserBalance(ref);
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (context) => Consumer(
         builder: (context, ref, _) {
           final userInfoAsync = ref.watch(phantomHomeProvider);
           return userInfoAsync.when(
             data: (updatedUserInfo) {
               final info = updatedUserInfo ?? userInfo;
-              return Container(
-                key: ValueKey(info.isVip),
-                padding: const EdgeInsets.all(24),
-                child: Column(
+              return SafeArea(
+                child: _ScrollableSheet(
+                  maxHeight: MediaQuery.sizeOf(context).height * 2 / 3,
+                  child: Container(
+                    key: ValueKey(info.isVip),
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
@@ -1186,9 +1414,125 @@ class UserCardWidget extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 16),
-                  ],
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        appLocalizations.trafficPack,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    ValueListenableBuilder<List<TrafficPackInfo>>(
+                      valueListenable: tempTrafficPacks,
+                      builder: (context, packs, _) {
+                        if (packs.isEmpty) return const SizedBox.shrink();
+                        return Column(
+                          children: packs
+                              .map(
+                                (pack) => Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.inventory_2_outlined,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          '${pack.gb}GB · '
+                                          '${appLocalizations.packRemainingText(pack.remainGb.toStringAsFixed(0))}',
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                      Text(
+                                        appLocalizations.packExpiresOnText(
+                                          pack.expireShow,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: context
+                                              .colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    GridView.count(
+                      crossAxisCount: 3,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 0.95,
+                      children: _trafficPackOptions.map((pack) {
+                        final primary = context.colorScheme.primary;
+                        return InkWell(
+                          onTap: () => _buyTrafficPack(context, pack),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: primary.withValues(alpha: 0.25),
+                              ),
+                              color: context
+                                  .colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.45),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '${pack.gb}GB',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${pack.days}${appLocalizations.days}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color:
+                                        context.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '¥${pack.price.toStringAsFixed(0)}',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    ],
+                  ),
                 ),
-              );
+              ),
+            );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, __) => const SizedBox.shrink(),

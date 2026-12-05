@@ -38,7 +38,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
     final username = _user.text.trim();
     final password = _pwd.text;
     if (username.isEmpty || password.isEmpty) {
-      _error('用户名和密码不能为空');
+      _error(appLocalizations.loginEmptyFields);
       return;
     }
 
@@ -63,12 +63,12 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
       if (res.data['success'] == true) {
         final pToken = res.data['p_token'] as String?;
         if (pToken == null) {
-          _error('登录响应异常：缺少 p_token');
+          _error(appLocalizations.loginMissingToken);
           return;
         }
         final payload = decodePToken(pToken);
         if (payload == null) {
-          _error('登录响应异常：p_token 解析失败');
+          _error(appLocalizations.loginTokenParseFailed);
           return;
         }
         final userInfo = payload['u'] as Map<String, dynamic>?;
@@ -107,12 +107,12 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
           });
         }
       } else {
-        _error(res.data['message'] ?? '登录失败');
+        _error(res.data['message'] ?? appLocalizations.loginFailed);
       }
     } on DioException catch (e) {
-      _error('网络错误：${e.message}');
+      _error('${appLocalizations.networkError}: ${e.message}');
     } catch (e) {
-      _error('登录出错：$e');
+      _error('${appLocalizations.loginError}$e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -136,7 +136,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
       await _addProfile(
         container,
         'https://api.immmor.com/vip/clash?v=${Uri.encodeComponent(vToken ?? '')}',
-        'VIP 节点',
+        appLocalizations.vipNodes,
         true,
       );
     } else {
@@ -144,7 +144,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
       await _addProfile(
         container,
         'https://api.immmor.com/free/clash?username=${Uri.encodeComponent(username ?? '')}',
-        '免费节点',
+        appLocalizations.freeNodes,
         true,
       );
     }
@@ -177,7 +177,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
   @override
   Widget build(BuildContext context) {
     return CommonDialog(
-      title: '登录',
+      title: appLocalizations.login,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -189,14 +189,16 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
           const SizedBox(height: 32),
           TextField(
             controller: _user,
-            decoration: const InputDecoration(labelText: 'Username'),
+            decoration: InputDecoration(
+              labelText: appLocalizations.usernameLabel,
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _pwd,
             obscureText: _obscure,
             decoration: InputDecoration(
-              labelText: 'Password',
+              labelText: appLocalizations.passwordLabel,
               suffixIcon: IconButton(
                 icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
                 onPressed: () => setState(() => _obscure = !_obscure),
@@ -215,7 +217,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                     )
-                  : const Text('Login'),
+                  : Text(appLocalizations.login),
             ),
           ),
         ],

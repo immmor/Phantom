@@ -146,6 +146,27 @@ const _extra = <String, List<String>>{
   'ja': ['日语', 'Japanese', '日本語', 'Японский', '일본어', 'Japonés', 'Tiếng Nhật', 'اليابانية'],
   'ru': ['俄语', 'Russian', 'ロシア語', 'Русский', '러시아어', 'Ruso', 'Tiếng Nga', 'الروسية'],
   'zh_CN': ['简体中文', 'Simplified Chinese', '簡体字中国語', 'Упрощённый китайский', '간체 중국어', 'Chino simplificado', 'Tiếng Trung giản thể', 'الصينية المبسطة'],
+
+  // 登录界面
+  'usernameLabel': ['用户名', 'Username', 'ユーザー名', 'Имя пользователя', '사용자 이름', 'Nombre de usuario', 'Tên người dùng', 'اسم المستخدم'],
+  'passwordLabel': ['密码', 'Password', 'パスワード', 'Пароль', '비밀번호', 'Contraseña', 'Mật khẩu', 'كلمة المرور'],
+  'exit': ['退出', 'Exit', '終了', 'Выход', '종료', 'Salir', 'Thoát', 'خروج'],
+  'loginEmptyFields': ['用户名和密码不能为空', 'Username and password cannot be empty', 'ユーザー名とパスワードを入力してください', 'Имя пользователя и пароль не могут быть пустыми', '사용자 이름과 비밀번호를 입력하세요', 'El usuario y la contraseña no pueden estar vacíos', 'Tên đăng nhập và mật khẩu không được để trống', 'لا يمكن أن يكون اسم المستخدم وكلمة المرور فارغين'],
+  'loginMissingToken': ['登录响应异常：缺少 p_token', 'Invalid login response: missing p_token', 'ログイン応答が異常です：p_token がありません', 'Ошибка ответа входа: отсутствует p_token', '로그인 응답 오류: p_token이 없습니다', 'Respuesta de inicio de sesión no válida: falta p_token', 'Phản hồi đăng nhập bất thường: thiếu p_token', 'استجابة تسجيل الدخول غير صالحة: p_token مفقود'],
+  'loginTokenParseFailed': ['登录响应异常：p_token 解析失败', 'Invalid login response: failed to parse p_token', 'ログイン応答が異常です：p_token を解析できません', 'Ошибка ответа входа: не удалось разобрать p_token', '로그인 응답 오류: p_token을 해석할 수 없습니다', 'Respuesta de inicio de sesión no válida: no se pudo analizar p_token', 'Phản hồi đăng nhập bất thường: không thể phân tích p_token', 'استجابة تسجيل الدخول غير صالحة: تعذّر تحليل p_token'],
+  'loginFailed': ['登录失败', 'Login failed', 'ログインに失敗しました', 'Не удалось войти', '로그인 실패', 'Error al iniciar sesión', 'Đăng nhập thất bại', 'فشل تسجيل الدخول'],
+  'loginError': ['登录出错：', 'Login error: ', 'ログインエラー：', 'Ошибка входа: ', '로그인 오류: ', 'Error de inicio de sesión: ', 'Lỗi đăng nhập: ', 'خطأ في تسجيل الدخول: '],
+  'vipNodes': ['VIP节点', 'VIP node', 'VIPノード', 'VIP-узел', 'VIP 노드', 'Nodo VIP', 'Nút VIP', 'عقدة VIP'],
+  'freeNodes': ['免费节点', 'Free node', '無料ノード', 'Бесплатный узел', '무료 노드', 'Nodo gratuito', 'Nút miễn phí', 'عقدة مجانية'],
+
+  // 流量包
+  'trafficPack': ['流量包', 'Traffic packs', '流量パック', 'Пакеты трафика', '트래픽 패키지', 'Paquetes de tráfico', 'Gói lưu lượng', 'حزم البيانات'],
+  'days': ['天', ' days', '日', ' дн.', '일', ' días', ' ngày', ' يوم'],
+  'buyTrafficConfirm': ['确定购买 {name} 吗？', 'Buy {name}?', '{name} を購入しますか？', 'Купить {name}?', '{name}을(를) 구매하시겠습니까?', '¿Comprar {name}?', 'Mua {name}?', 'هل تريد شراء {name}؟'],
+  'buyTrafficSuccess': ['流量包购买成功', 'Traffic pack purchased', '流量パックを購入しました', 'Пакет трафика куплен', '트래픽 패키지 구매 완료', 'Paquete de tráfico comprado', 'Đã mua gói lưu lượng', 'تم شراء حزمة البيانات'],
+  'buyFailed': ['购买失败', 'Purchase failed', '購入に失敗しました', 'Не удалось купить', '구매 실패', 'Error en la compra', 'Mua thất bại', 'فشل الشراء'],
+  'packRemaining': ['剩余 {v}GB', 'Remaining {v}GB', '残り {v}GB', 'Осталось {v} ГБ', '남은 {v}GB', 'Restante {v}GB', 'Còn lại {v}GB', 'المتبقي {v}GB'],
+  'packExpiresOn': ['{date} 到期', 'Expires {date}', '{date} まで', 'Истекает {date}', '{date} 만료', 'Caduca {date}', 'Hết hạn {date}', 'ينتهي {date}'],
 };
 
 extension AppLocalizationsExtra on AppLocalizations {
@@ -227,6 +248,30 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get deviceInfoFailed => _tr('deviceInfoFailed');
   String get annualPlan => _tr('annual');
   String get monthlyPlan => _tr('monthly');
+
+  String get usernameLabel => _tr('usernameLabel');
+  String get passwordLabel => _tr('passwordLabel');
+  String get exit => _tr('exit');
+  String get loginEmptyFields => _tr('loginEmptyFields');
+  String get loginMissingToken => _tr('loginMissingToken');
+  String get loginTokenParseFailed => _tr('loginTokenParseFailed');
+  String get loginFailed => _tr('loginFailed');
+  String get loginError => _tr('loginError');
+  String get vipNodes => _tr('vipNodes');
+  String get freeNodes => _tr('freeNodes');
+  String get trafficPack => _tr('trafficPack');
+  String get days => _tr('days');
+  String get buyTrafficSuccess => _tr('buyTrafficSuccess');
+  String get buyFailed => _tr('buyFailed');
+
+  String buyTrafficConfirmText(String name) =>
+      _tr('buyTrafficConfirm').replaceAll('{name}', name);
+
+  String packRemainingText(String value) =>
+      _tr('packRemaining').replaceAll('{v}', value);
+
+  String packExpiresOnText(String date) =>
+      _tr('packExpiresOn').replaceAll('{date}', date);
 
   String renewConfirmText({required bool isVip, required bool annual}) {
     return _tr('renewConfirm')
