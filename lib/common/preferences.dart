@@ -262,6 +262,17 @@ class Preferences {
     }
   }
 
+  /// 已购流量包列表是否折叠
+  Future<bool> getPacksCollapsed() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getBool('packsCollapsed') ?? false;
+  }
+
+  Future<void> setPacksCollapsed(bool value) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setBool('packsCollapsed', value);
+  }
+
   Future<Map<String, dynamic>?> getPricePlan() async {
     final preferences = await sharedPreferencesCompleter.future;
     final str = preferences?.getString('pricePlan');

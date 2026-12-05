@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -223,6 +224,101 @@ class _ScrollableSheet extends StatelessWidget {
   }
 }
 
+/// 已购流量包列表，可折叠，折叠状态持久化到本地。
+class _PurchasedPacksSection extends StatefulWidget {
+  const _PurchasedPacksSection();
+
+  @override
+  State<_PurchasedPacksSection> createState() => _PurchasedPacksSectionState();
+}
+
+class _PurchasedPacksSectionState extends State<_PurchasedPacksSection> {
+  bool _collapsed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    preferences.getPacksCollapsed().then((value) {
+      if (mounted && value) {
+        setState(() => _collapsed = true);
+      }
+    });
+  }
+
+  void _toggle() {
+    setState(() => _collapsed = !_collapsed);
+    unawaited(preferences.setPacksCollapsed(_collapsed));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<TrafficPackInfo>>(
+      valueListenable: tempTrafficPacks,
+      builder: (context, packs, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: packs.isEmpty ? null : _toggle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        appLocalizations.trafficPack,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (packs.isNotEmpty)
+                      Icon(
+                        _collapsed
+                            ? Icons.keyboard_arrow_down
+                            : Icons.keyboard_arrow_up,
+                        size: 18,
+                        color: context.colorScheme.onSurfaceVariant,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (!_collapsed)
+              ...packs.map(
+                (pack) => Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.inventory_2_outlined, size: 16),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${pack.gb}GB · '
+                          '${appLocalizations.packRemainingText(pack.remainGb.toStringAsFixed(0))}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      Text(
+                        appLocalizations.packExpiresOnText(pack.expireShow),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 final phantomHomeProvider = FutureProvider<PhantomUserInfo?>((ref) async {
   final username = await preferences.getUsername();
   if (username == null) return null;
@@ -237,7 +333,8 @@ final phantomHomeProvider = FutureProvider<PhantomUserInfo?>((ref) async {
 
   final startDate = await syncVipStartDate(expireDate);
 
-  await refreshTempTraffic();
+  // 临时流量包在后台刷新，不阻塞用户信息展示
+  unawaited(refreshTempTraffic());
 
   return PhantomUserInfo(
     username: username,
@@ -672,7 +769,7 @@ class UserCardWidget extends ConsumerWidget {
         if (userInfo == null) return _buildNotLoggedIn(context);
         return _buildUserInfo(context, ref, userInfo);
       },
-      loading: () => const _LoadingIndicator(),
+      loading: () => const SizedBox.shrink(),
       error: (_, __) => _buildNotLoggedIn(context),
       skipLoadingOnRefresh: true,
     );
@@ -1416,57 +1513,7 @@ class UserCardWidget extends ConsumerWidget {
                     const SizedBox(height: 16),
                     const Divider(height: 1),
                     const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        appLocalizations.trafficPack,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    ValueListenableBuilder<List<TrafficPackInfo>>(
-                      valueListenable: tempTrafficPacks,
-                      builder: (context, packs, _) {
-                        if (packs.isEmpty) return const SizedBox.shrink();
-                        return Column(
-                          children: packs
-                              .map(
-                                (pack) => Padding(
-                                  padding: const EdgeInsets.only(top: 6),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.inventory_2_outlined,
-                                        size: 16,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          '${pack.gb}GB · '
-                                          '${appLocalizations.packRemainingText(pack.remainGb.toStringAsFixed(0))}',
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                      Text(
-                                        appLocalizations.packExpiresOnText(
-                                          pack.expireShow,
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: context
-                                              .colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        );
-                      },
-                    ),
+                    const _PurchasedPacksSection(),
                     const SizedBox(height: 8),
                     GridView.count(
                       crossAxisCount: 3,
@@ -1615,65 +1662,6 @@ class _VipCountdownState extends ConsumerState<_VipCountdown> {
           ],
         );
       },
-    );
-  }
-}
-
-class _LoadingIndicator extends StatelessWidget {
-  const _LoadingIndicator();
-
-  @override
-  Widget build(BuildContext context) {
-    final block = DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-    );
-    return Shimmer(
-      child: Container(
-        height: 210,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: context.colorScheme.outline.withOpacity(0.18),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      block,
-                      const SizedBox(height: 10),
-                      SizedBox(width: 120, child: block),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            block,
-            const SizedBox(height: 14),
-            block,
-          ],
-        ),
-      ),
     );
   }
 }

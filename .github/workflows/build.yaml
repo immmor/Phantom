@@ -187,18 +187,18 @@ jobs:
               echo "skip missing: $1"
             fi
           }
-          pick '*android-armeabi-v7a*.apk' android-armv7.apk
-          pick '*android-arm64-v8a*.apk' android-arm64.apk
-          pick '*android-x86_64*.apk' android-x64.apk
-          pick '*macos-arm64*.dmg' macos-arm64.dmg
-          pick '*macos-amd64*.dmg' macos-x64.dmg
-          pick '*windows-amd64*.exe' windows-x64.exe
-          pick '*windows-arm64*.exe' windows-arm64.exe
-          pick '*windows-amd64*.zip' windows-x64.zip
-          pick '*windows-arm64*.zip' windows-arm64.zip
-          pick '*linux-amd64*.deb' linux-x64.deb
-          pick '*linux-arm64*.deb' linux-arm64.deb
-          pick '*linux-amd64*.AppImage' linux-x64.AppImage
+          pick '*android-armeabi-v7a*.apk' Phantom-android-armv7.apk
+          pick '*android-arm64-v8a*.apk' Phantom-android-arm64.apk
+          pick '*android-x86_64*.apk' Phantom-android-x64.apk
+          pick '*macos-arm64*.dmg' Phantom-macos-arm64.dmg
+          pick '*macos-amd64*.dmg' Phantom-macos-x64.dmg
+          pick '*windows-amd64*.exe' Phantom-windows-x64.exe
+          pick '*windows-arm64*.exe' Phantom-windows-arm64.exe
+          pick '*windows-amd64*.zip' Phantom-windows-x64.zip
+          pick '*windows-arm64*.zip' Phantom-windows-arm64.zip
+          pick '*linux-amd64*.deb' Phantom-linux-x64.deb
+          pick '*linux-arm64*.deb' Phantom-linux-arm64.deb
+          pick '*linux-amd64*.AppImage' Phantom-linux-x64.AppImage
 
       - name: Upload to Cloudflare R2
         env:

@@ -630,22 +630,22 @@ const APP_UPDATE = {
   forceUpdateVersion: '1.2.3',
   downloads: {
     // Android
-    'android-arm64': `${R2_DOWNLOAD_BASE}/android-arm64.apk`,
-    'android-armv7': `${R2_DOWNLOAD_BASE}/android-armv7.apk`,
-    'android-x64': `${R2_DOWNLOAD_BASE}/android-x64.apk`,
-    android: `${R2_DOWNLOAD_BASE}/android-arm64.apk`,
+    'android-arm64': `${R2_DOWNLOAD_BASE}/Phantom-android-arm64.apk`,
+    'android-armv7': `${R2_DOWNLOAD_BASE}/Phantom-android-armv7.apk`,
+    'android-x64': `${R2_DOWNLOAD_BASE}/Phantom-android-x64.apk`,
+    android: `${R2_DOWNLOAD_BASE}/Phantom-android-arm64.apk`,
     // macOS
-    'macos-arm64': `${R2_DOWNLOAD_BASE}/macos-arm64.dmg`,
-    'macos-x64': `${R2_DOWNLOAD_BASE}/macos-x64.dmg`,
-    macos: `${R2_DOWNLOAD_BASE}/macos-arm64.dmg`,
+    'macos-arm64': `${R2_DOWNLOAD_BASE}/Phantom-macos-arm64.dmg`,
+    'macos-x64': `${R2_DOWNLOAD_BASE}/Phantom-macos-x64.dmg`,
+    macos: `${R2_DOWNLOAD_BASE}/Phantom-macos-arm64.dmg`,
     // Windows
-    'windows-x64': `${R2_DOWNLOAD_BASE}/windows-x64.exe`,
-    'windows-arm64': `${R2_DOWNLOAD_BASE}/windows-arm64.exe`,
-    windows: `${R2_DOWNLOAD_BASE}/windows-x64.exe`,
+    'windows-x64': `${R2_DOWNLOAD_BASE}/Phantom-windows-x64.exe`,
+    'windows-arm64': `${R2_DOWNLOAD_BASE}/Phantom-windows-arm64.exe`,
+    windows: `${R2_DOWNLOAD_BASE}/Phantom-windows-x64.exe`,
     // Linux
-    'linux-x64': `${R2_DOWNLOAD_BASE}/linux-x64.deb`,
-    'linux-arm64': `${R2_DOWNLOAD_BASE}/linux-arm64.deb`,
-    linux: `${R2_DOWNLOAD_BASE}/linux-x64.deb`
+    'linux-x64': `${R2_DOWNLOAD_BASE}/Phantom-linux-x64.deb`,
+    'linux-arm64': `${R2_DOWNLOAD_BASE}/Phantom-linux-arm64.deb`,
+    linux: `${R2_DOWNLOAD_BASE}/Phantom-linux-x64.deb`
   },
   changelog: [
     '视觉与交互体验优化',
