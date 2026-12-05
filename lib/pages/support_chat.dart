@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _supportApi = 'https://api.funbua.uk';
+const _titleBarHeight = 44.0;
 const _supabaseUrl = 'https://imuopmivywtlzzlwgtmi.supabase.co';
 const _supabaseAnonKey =
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImltdW9wbWl2eXd0bHp6bHdndG1pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTkxNzM0MjMsImV4cCI6MjA3NDc0OTQyM30.ItR-A59_dHmfM2eECU3ENeJxGpATPz_hnQaTwAoKQaM';
@@ -175,22 +176,20 @@ class _SupportChatPageState extends State<SupportChatPage> {
     _submit(text);
   }
 
-  /// 转发给真人客服（admin / immmor 各一份），并写入 Supabase。
+  /// 通知 immmor，并写入 Supabase。
   void _submit(String text) {
     final username = widget.username;
     final payload = '[联系客服对话消息] 用户: $username\n内容: $text';
     final dio = _supportDio();
-    for (final target in const ['admin', 'immmor']) {
-      unawaited(
-        _ignoreError(
-          dio.post(
-            '$_supportApi/api/send-message',
-            data: {'content': payload, 'target': 'single', 'username': target},
-          ),
-          '客服消息转发失败($target)',
+    unawaited(
+      _ignoreError(
+        dio.post(
+          '$_supportApi/api/send-message',
+          data: {'content': payload, 'target': 'single', 'username': 'immmor'},
         ),
-      );
-    }
+        '客服消息转发失败(immmor)',
+      ),
+    );
     unawaited(
       _ignoreError(
         _supabase.from('support_messages').insert({
@@ -255,17 +254,45 @@ class _SupportChatPageState extends State<SupportChatPage> {
     }
   }
 
+  Widget _buildTitleBar(BuildContext context) {
+    return SizedBox(
+      height: _titleBarHeight,
+      child: Stack(
+        alignment: AlignmentDirectional.center,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: IconButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back, size: 22),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
+          IgnorePointer(
+            child: Text(
+              appLocalizations.supportTitle,
+              style: context.textTheme.titleMedium?.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        title: Text(appLocalizations.supportTitle),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
       body: Stack(
         children: [
           Positioned.fill(
@@ -276,29 +303,35 @@ class _SupportChatPageState extends State<SupportChatPage> {
           ),
           SafeArea(
             bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: kToolbarHeight),
-              child: _loaded
-                  ? Column(
-                      children: [
-                        Expanded(
-                          child: ListView.builder(
-                            controller: _scrollController,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
+            child: Column(
+              children: [
+                _buildTitleBar(context),
+                Expanded(
+                  child: _loaded
+                      ? Column(
+                          children: [
+                            Expanded(
+                              child: ListView.builder(
+                                controller: _scrollController,
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  6,
+                                  16,
+                                  12,
+                                ),
+                                itemCount: _messages.length,
+                                itemBuilder: (context, index) {
+                                  final message = _messages[index];
+                                  return _ChatBubble(message: message);
+                                },
+                              ),
                             ),
-                            itemCount: _messages.length,
-                            itemBuilder: (context, index) {
-                              final message = _messages[index];
-                              return _ChatBubble(message: message);
-                            },
-                          ),
-                        ),
-                        _buildInputBar(context),
-                      ],
-                    )
-                  : const Center(child: CircularProgressIndicator()),
+                            _buildInputBar(context),
+                          ],
+                        )
+                      : const Center(child: CircularProgressIndicator()),
+                ),
+              ],
             ),
           ),
         ],

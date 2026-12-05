@@ -169,6 +169,9 @@ jobs:
     needs: [ build ]
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
@@ -176,29 +179,57 @@ jobs:
           pattern: Phantom-*
           merge-multiple: true
 
-      - name: Build stable download names
+      - name: Build versioned download names and manifest
         run: |
           mkdir -p ./latest
+          version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1)
+          version="${version%%+*}"
+          if [ -z "$version" ]; then
+            echo "version not found in pubspec.yaml"
+            exit 1
+          fi
+          echo "$version" > ./latest/version.txt
+
+          manifest_entries=()
           pick() {
             src=$(find ./dist -maxdepth 1 -type f -name "$1" | head -n 1)
             if [ -n "$src" ]; then
               cp "$src" "./latest/$2"
+              manifest_entries+=("$3|$2")
             else
               echo "skip missing: $1"
             fi
           }
-          pick '*android-armeabi-v7a*.apk' Phantom-android-armv7.apk
-          pick '*android-arm64-v8a*.apk' Phantom-android-arm64.apk
-          pick '*android-x86_64*.apk' Phantom-android-x64.apk
-          pick '*macos-arm64*.dmg' Phantom-macos-arm64.dmg
-          pick '*macos-amd64*.dmg' Phantom-macos-x64.dmg
-          pick '*windows-amd64*.exe' Phantom-windows-x64.exe
-          pick '*windows-arm64*.exe' Phantom-windows-arm64.exe
-          pick '*windows-amd64*.zip' Phantom-windows-x64.zip
-          pick '*windows-arm64*.zip' Phantom-windows-arm64.zip
-          pick '*linux-amd64*.deb' Phantom-linux-x64.deb
-          pick '*linux-arm64*.deb' Phantom-linux-arm64.deb
-          pick '*linux-amd64*.AppImage' Phantom-linux-x64.AppImage
+
+          pick '*android-armeabi-v7a*.apk' "Phantom-$version-android-armv7.apk" android-phantom-armv7
+          pick '*android-arm64-v8a*.apk' "Phantom-$version-android-arm64.apk" android-phantom-arm64
+          pick '*android-x86_64*.apk' "Phantom-$version-android-x64.apk" android-phantom-x64
+          pick '*macos-arm64*.dmg' "Phantom-$version-macos-arm64.dmg" mac-phantom-arm64
+          pick '*macos-amd64*.dmg' "Phantom-$version-macos-x64.dmg" mac-phantom-x64
+          pick '*windows-amd64*.exe' "Phantom-$version-windows-x64.exe" windows-phantom-amd64
+          pick '*windows-arm64*.exe' "Phantom-$version-windows-arm64.exe" windows-phantom-arm64
+          pick '*windows-amd64*.zip' "Phantom-$version-windows-x64.zip" windows-phantom-amd64-zip
+          pick '*windows-arm64*.zip' "Phantom-$version-windows-arm64.zip" windows-phantom-arm64-zip
+          pick '*linux-amd64*.deb' "Phantom-$version-linux-x64.deb" linux-phantom-x64-deb
+          pick '*linux-arm64*.deb' "Phantom-$version-linux-arm64.deb" linux-phantom-arm64-deb
+          pick '*linux-amd64*.AppImage' "Phantom-$version-linux-x64.AppImage" linux-phantom-x64-appimage
+
+          {
+            echo '{'
+            echo "  \"version\": \"$version\","
+            echo '  "files": {'
+            first=1
+            for entry in "${manifest_entries[@]}"; do
+              key="${entry%%|*}"
+              file="${entry#*|}"
+              if [ "$first" -eq 0 ]; then echo ','; fi
+              first=0
+              printf '    "%s": "https://download.funbua.uk/latest/%s"' "$key" "$file"
+            done
+            echo
+            echo '  }'
+            echo '}'
+          } > ./latest/manifest.json
 
       - name: Upload to Cloudflare R2
         env:

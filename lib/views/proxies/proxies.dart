@@ -31,23 +31,42 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
   bool _isTab = false;
   bool _isSearching = false;
   bool _switchingProfile = false;
+  bool _isManualRefreshing = false;
   final Set<bool> _attemptedLoad = {};
+
+  void _setManualRefreshing(bool value) {
+    if (_isManualRefreshing == value) return;
+    setState(() => _isManualRefreshing = value);
+    if (value) {
+      _refreshRotateController.repeat();
+    } else {
+      _refreshRotateController
+        ..stop()
+        ..value = 0;
+    }
+  }
 
   List<Widget> _buildActions() {
     return [
       IconButton(
         onPressed: () async {
+          if (_isManualRefreshing) return;
           final profiles = ref.read(profilesProvider);
-          await appController.loadingRun(() async {
-            // 手动刷新：免费 / VIP 订阅都重新拉取一次
-            for (final p in profiles) {
-              if (p.type == ProfileType.url &&
-                  (_isFreeProfile(p) || _isVipProfile(p))) {
-                await appController.updateProfile(p);
+          _setManualRefreshing(true);
+          try {
+            await appController.loadingRun(() async {
+              // 手动刷新：免费 / VIP 订阅都重新拉取一次
+              for (final p in profiles) {
+                if (p.type == ProfileType.url &&
+                    (_isFreeProfile(p) || _isVipProfile(p))) {
+                  await appController.updateProfile(p);
+                }
               }
-            }
-            await appController.updateGroups();
-          }, tag: LoadingTag.proxies);
+              await appController.updateGroups();
+            }, tag: LoadingTag.proxies);
+          } finally {
+            if (mounted) _setManualRefreshing(false);
+          }
         },
         icon: RotationTransition(
           turns: _refreshRotateController,
@@ -248,20 +267,14 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
                 : colorScheme.outline.withValues(alpha: 0.12),
           ),
         ),
-        child: _switchingProfile && selected
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? accent : colorScheme.onSurfaceVariant,
-                ),
-              ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? accent : colorScheme.onSurfaceVariant,
+          ),
+        ),
       ),
     );
   }
@@ -395,18 +408,6 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
   @override
   void initState() {
     super.initState();
-    ref.listenManual(
-      loadingProvider(LoadingTag.proxies),
-      (_, isLoading) {
-        if (isLoading) {
-          _refreshRotateController.repeat();
-        } else {
-          _refreshRotateController.stop();
-          _refreshRotateController.value = 0;
-        }
-      },
-      fireImmediately: true,
-    );
     ref.listenManual(
       proxiesStyleSettingProvider.select(
         (state) => state.type == ProxiesType.tab,

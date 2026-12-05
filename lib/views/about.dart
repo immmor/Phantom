@@ -8,10 +8,11 @@ import 'package:fl_clash/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+const _titleBarHeight = 44.0;
 
 class AboutView extends ConsumerStatefulWidget {
   const AboutView({super.key});
@@ -54,25 +55,72 @@ class _AboutViewState extends ConsumerState<AboutView>
     }
   }
 
+  Widget _buildTitleBar(BuildContext context) {
+    return SizedBox(
+      height: _titleBarHeight,
+      child: Stack(
+        alignment: AlignmentDirectional.center,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: IconButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back, size: 22),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
+          IgnorePointer(
+            child: Text(
+              appLocalizations.about,
+              style: context.textTheme.titleMedium?.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final accent = context.colorScheme.primary;
     final outline = context.colorScheme.outline;
-    return BaseScaffold(
-      title: appLocalizations.about,
+    return Scaffold(
       body: Stack(
         children: [
-          SwissBackground(accent: accent, glowAlpha: 0.09),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          Positioned.fill(
+            child: SwissBackground(accent: accent, glowAlpha: 0.09),
+          ),
+          SafeArea(
+            bottom: false,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildBrandCard(accent),
-                const SizedBox(height: 12),
-                _buildDescCard(),
-                const SizedBox(height: 12),
-                _buildDeviceCard(outline),
+                _buildTitleBar(context),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildBrandCard(accent),
+                        const SizedBox(height: 12),
+                        _buildDescCard(),
+                        const SizedBox(height: 12),
+                        _buildDeviceCard(outline),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
