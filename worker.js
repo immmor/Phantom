@@ -408,6 +408,13 @@ async function newPToken(DB, username, userInfoObj, pricePlan) {
   const { vorders, ...userInfoSlim } = userInfoObj;
   // 强制改邮箱标记：登录账号在名单内则要求先改邮箱（修改成功后 username 变化即不再命中）
   userInfoSlim.mustChangeEmail = FORCE_CHANGE_EMAIL_USERS.has(userInfoObj.username);
+  // 设备上限随登录态下发；旧库缺字段时兜底 3
+  let maxDevices = 3;
+  try {
+    const row = await DB.prepare('SELECT max_devices FROM user WHERE username = ?').bind(username).first();
+    if (row?.max_devices != null) maxDevices = Number(row.max_devices) || 3;
+  } catch (e) {}
+  userInfoSlim.max_devices = maxDevices;
   const payload = JSON.stringify({
     u: userInfoSlim,
     p: pricePlan,
@@ -745,11 +752,12 @@ export default {
       }
 
       // ========== 流量上报：客户端传本机累计值，服务端按设备差值汇总 ==========
-      // PUT /api/traffic/report  body: { username, p_token|v_token, device_id, up_total, down_total }
+      // PUT /api/traffic/report  body: { username, p_token|v_token, device_id, device_name, up_total, down_total }
       if (path === '/api/traffic/report' && request.method === 'PUT') {
         const p = await request.json();
         const username = p.username;
         const deviceId = p.device_id;
+        const deviceName = String(p.device_name || '').trim().slice(0, 80);
         const up = Math.max(0, Number(p.up_total) || 0);
         const down = Math.max(0, Number(p.down_total) || 0);
         if (!username || !deviceId) {
@@ -798,8 +806,8 @@ export default {
         const resetStr = resetAt.toISOString().slice(0, 19).replace('T', ' ');
         const batch = [
           DB.prepare(
-            'INSERT INTO traffic_devices (device_id, username, up_total, down_total, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET username = excluded.username, up_total = MAX(up_total, excluded.up_total), down_total = MAX(down_total, excluded.down_total), updated_at = excluded.updated_at'
-          ).bind(deviceId, username, up, down, nowStr),
+            'INSERT INTO traffic_devices (device_id, username, device_name, up_total, down_total, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET username = excluded.username, device_name = excluded.device_name, up_total = MAX(up_total, excluded.up_total), down_total = MAX(down_total, excluded.down_total), updated_at = excluded.updated_at'
+          ).bind(deviceId, username, deviceName, up, down, nowStr),
         ];
         if (packDeltaGb > 0 && delta > 0) {
           const packs = await DB.prepare(
@@ -835,6 +843,41 @@ export default {
             quota_reset_date: resetStr
           }
         });
+      }
+
+      // ========== 已连设备列表：按账号返回 traffic_devices 中的设备 ==========
+      // POST /api/traffic/devices  body: { username, p_token|v_token }
+      if (path === '/api/traffic/devices' && request.method === 'POST') {
+        try {
+          const p = await request.json();
+          const username = p.username;
+          const pToken = p.p_token;
+          const vToken = p.v_token;
+          if (!username) return resJson({ code: 400, msg: '缺少username参数' }, 400);
+          const user = await DB.prepare(
+            'SELECT p_token, v_token FROM user WHERE username = ?'
+          ).bind(username).first();
+          const authed = user && ((pToken && pToken === user.p_token) ||
+            (vToken && vToken === user.v_token));
+          if (!authed) return resJson({ code: 401, msg: '登录态无效' }, 401);
+          const devices = await DB.prepare(
+            'SELECT device_id, device_name, up_total, down_total, updated_at FROM traffic_devices WHERE username = ? ORDER BY updated_at DESC'
+          ).bind(username).all();
+          return resJson({
+            code: 200, msg: 'ok',
+            data: {
+              devices: (devices.results || []).map((d) => ({
+                device_id: d.device_id,
+                device_name: String(d.device_name || '').trim() || d.device_id,
+                up_total: Number(d.up_total) || 0,
+                down_total: Number(d.down_total) || 0,
+                updated_at: d.updated_at || null
+              }))
+            }
+          });
+        } catch (err) {
+          return resJson({ code: 500, msg: '查询设备失败', error: err.message }, 500);
+        }
       }
 
       // ========== talangya 商品代理（绕过CORS，原样返回） ==========
@@ -1557,7 +1600,7 @@ export default {
         let result;
         try {
           result = await DB
-            .prepare('INSERT INTO user (username, password, balance, v_expire_date, learn_vip_expire_date, monthly_quota, used_quota, quota_reset_date, invite_code, v_token, v_link_clash, v_link_v2ray, price_plan, survey, security_answer, fetch_link, source, site, trusted, auto_rewn, vorders, web3_address, card_number) VALUES (?, ?, ?, NULL, NULL, 153600, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)')
+            .prepare('INSERT INTO user (username, password, balance, v_expire_date, learn_vip_expire_date, monthly_quota, max_devices, used_quota, quota_reset_date, invite_code, v_token, v_link_clash, v_link_v2ray, price_plan, survey, security_answer, fetch_link, source, site, trusted, auto_rewn, vorders, web3_address, card_number) VALUES (?, ?, ?, NULL, NULL, 153600, 3, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)')
             .bind(username, password, finalBalance, new Date().toISOString().slice(0, 19).replace('T', ' '), userInviteCode, '', '', '', pricePlanStr, '{}', securityAnswer || '', '[]', source || '', site || '', notTrustedValue, '[]', web3AddressLower || '', newCardNumber)
             .run();
         } catch (e) {
@@ -1719,7 +1762,7 @@ export default {
         }
 
         const user = await DB
-          .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, invite_code, invited_user, rebates, card_number, monthly_quota FROM user WHERE username = ? AND password = ?')
+          .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, invite_code, invited_user, rebates, card_number, monthly_quota, max_devices FROM user WHERE username = ? AND password = ?')
           .bind(username, password)
           .first();
 
@@ -1745,7 +1788,7 @@ export default {
           const userInfo = { id: user.rowid, username: user.username, balance: user.balance, v_token: user.v_token, v_expire_date: user.v_expire_date, trusted: user.trusted || '', vorders: user.vorders, invite_code: user.invite_code, invited_user: user.invited_user, rebates: user.rebates, card_number: cardNumber, monthly_quota: user.monthly_quota };
           const pToken = await newPToken(DB, username, userInfo, pricePlan);
 
-          return resJson({ success: true, message: '登录成功！', p_token: pToken });
+          return resJson({ success: true, message: '登录成功！', p_token: pToken, max_devices: Number(user.max_devices) || 3 });
         } else {
           return resJson({ success: false, error: 'WRONG_CREDENTIALS', message: '用户名或密码错误' }, 401);
         }
@@ -1809,7 +1852,7 @@ export default {
         }
         // 1:1 验证：只比对该指定用户名自己录入的人脸模板
         const u = await DB
-          .prepare("SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, invite_code, invited_user, rebates, card_number, face_descriptor FROM user WHERE username = ?")
+          .prepare("SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, invite_code, invited_user, rebates, card_number, face_descriptor, max_devices FROM user WHERE username = ?")
           .bind(username).first();
         if (!u || !u.face_descriptor) {
           return resJson({ success: false, message: '该用户未录入人脸，请先录入或使用密码登录' }, 401);
@@ -1836,7 +1879,7 @@ export default {
         const userInfo = { id: u.rowid, username: u.username, balance: u.balance, v_token: u.v_token, v_expire_date: u.v_expire_date, trusted: u.trusted || '', vorders: u.vorders, invite_code: u.invite_code, invited_user: u.invited_user, rebates: u.rebates, card_number: cardNumber };
         const pToken = await newPToken(DB, username, userInfo, pricePlan);
         await BFAdd(env, 'bf_user', username); // 自愈：补进布隆过滤器
-        return resJson({ success: true, message: '刷脸登录成功！', p_token: pToken });
+        return resJson({ success: true, message: '刷脸登录成功！', p_token: pToken, max_devices: Number(u.max_devices) || 3 });
       }
 
       // ========== 录入/更新人脸特征接口（需登录态：p_token 校验） ==========
@@ -1861,7 +1904,7 @@ export default {
         }
         // 1:1 验证：只比对该指定用户名自己录入的声纹模板
         const u = await DB
-          .prepare("SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, invite_code, invited_user, rebates, card_number, voice_embedding FROM user WHERE username = ?")
+          .prepare("SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, invite_code, invited_user, rebates, card_number, voice_embedding, max_devices FROM user WHERE username = ?")
           .bind(username).first();
         if (!u || !u.voice_embedding) {
           return resJson({ success: false, message: '该用户未录入声纹，请先录入或使用密码登录' }, 401);
@@ -1891,7 +1934,7 @@ export default {
         const cardNumber = u.card_number || await ensureCardNumber(DB, u.rowid);
         const userInfo = { id: u.rowid, username: u.username, balance: u.balance, v_token: u.v_token, v_expire_date: u.v_expire_date, trusted: u.trusted || '', vorders: u.vorders, invite_code: u.invite_code, invited_user: u.invited_user, rebates: u.rebates, card_number: cardNumber };
         const pToken = await newPToken(DB, username, userInfo, pricePlan);
-        return resJson({ success: true, message: '声纹登录成功！', sim: +sim.toFixed(3), threshold: VOICE_THRESHOLD, p_token: pToken });
+        return resJson({ success: true, message: '声纹登录成功！', sim: +sim.toFixed(3), threshold: VOICE_THRESHOLD, p_token: pToken, max_devices: Number(u.max_devices) || 3 });
       }
 
       // ========== 录入/更新声纹特征接口（需登录态：p_token 校验） ==========
@@ -1919,7 +1962,7 @@ export default {
         const addressLower = address.toLowerCase();
 
         const user = await DB
-          .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, card_number FROM user WHERE username = ? OR web3_address = ?')
+          .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, card_number, max_devices FROM user WHERE username = ? OR web3_address = ?')
           .bind(addressLower, addressLower)
           .first();
 
@@ -1944,7 +1987,7 @@ export default {
           const userInfo = { id: user.rowid, username: user.username, balance: user.balance, v_token: user.v_token, v_expire_date: user.v_expire_date, trusted: user.trusted || '', vorders: user.vorders, invite_code: user.invite_code, invited_user: user.invited_user, rebates: user.rebates, card_number: cardNumber };
           const pToken = await newPToken(DB, user.username, userInfo, pricePlan);
 
-          return resJson({ success: true, message: '登录成功！', p_token: pToken });
+          return resJson({ success: true, message: '登录成功！', p_token: pToken, max_devices: Number(user.max_devices) || 3 });
         } else {
           return resJson({ success: true, needRegister: true, address: address, message: '该钱包地址未注册，请完成注册！' });
         }
@@ -2014,7 +2057,7 @@ export default {
         }
 
         const user = await DB
-          .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, invite_code, invited_user, rebates, login_ticket, ticket_expire, p_token, card_number FROM user WHERE login_ticket = ?')
+          .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, invite_code, invited_user, rebates, login_ticket, ticket_expire, p_token, card_number, max_devices FROM user WHERE login_ticket = ?')
           .bind(ticket)
           .first();
 
@@ -2053,7 +2096,7 @@ export default {
             pToken = await newPToken(DB, user.username, userInfo, pricePlan);
           }
 
-          return resJson({ success: true, message: '登录成功！', p_token: pToken, trusted: user.trusted || '' });
+          return resJson({ success: true, message: '登录成功！', p_token: pToken, trusted: user.trusted || '', max_devices: Number(user.max_devices) || 3 });
         } else {
           return resJson({ success: false, message: '用户不存在' }, 401);
         }
@@ -2087,7 +2130,7 @@ export default {
           }
 
           const user = await DB
-            .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders FROM user WHERE username = ?')
+            .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, max_devices FROM user WHERE username = ?')
             .bind(email)
             .first();
 
@@ -2110,7 +2153,7 @@ export default {
             const userInfo = { id: user.rowid, username: user.username, balance: user.balance, v_token: user.v_token, v_expire_date: user.v_expire_date, trusted: user.trusted || '', vorders: user.vorders, invite_code: user.invite_code, invited_user: user.invited_user, rebates: user.rebates };
             const pToken = await newPToken(DB, user.username, userInfo, pricePlan);
 
-            return resJson({ success: true, message: '登录成功！', p_token: pToken });
+            return resJson({ success: true, message: '登录成功！', p_token: pToken, max_devices: Number(user.max_devices) || 3 });
           } else {
             return resJson({ success: true, needRegister: true, email: email, message: '该谷歌账号未注册，请完成注册！' });
           }
@@ -2186,7 +2229,7 @@ export default {
           const email = primaryEmail;
 
           const user = await DB
-            .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders FROM user WHERE username = ?')
+            .prepare('SELECT rowid, username, balance, v_expire_date, price_plan, v_token, trusted, fetch_link, vorders, max_devices FROM user WHERE username = ?')
             .bind(email)
             .first();
 
@@ -2209,7 +2252,7 @@ export default {
             const userInfo = { id: user.rowid, username: user.username, balance: user.balance, v_token: user.v_token, v_expire_date: user.v_expire_date, trusted: user.trusted || '', vorders: user.vorders, invite_code: user.invite_code, invited_user: user.invited_user, rebates: user.rebates };
             const pToken = await newPToken(DB, user.username, userInfo, pricePlan);
 
-            return resJson({ success: true, message: '登录成功！', p_token: pToken });
+            return resJson({ success: true, message: '登录成功！', p_token: pToken, max_devices: Number(user.max_devices) || 3 });
           } else {
             return resJson({ success: true, needRegister: true, email, message: '该 GitHub 账号未注册，请完成注册！' });
           }

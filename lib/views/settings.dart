@@ -436,9 +436,9 @@ class _LoginItem extends ConsumerWidget {
       await preferences.setMonthlyQuota(null);
       monthlyQuotaBytes.value = defaultMonthlyQuotaBytes;
       // 切到未登录账号的数据，不会删除原账号的数据
-      await reloadAccountScopedCache(
-        ProviderScope.containerOf(context, listen: false),
-      );
+      final container = ProviderScope.containerOf(context, listen: false);
+      clearAccountProfiles(container);
+      await reloadAccountScopedCache(container);
       ref.invalidate(phantomHomeProvider);
     }
   }

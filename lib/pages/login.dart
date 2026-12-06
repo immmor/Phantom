@@ -78,6 +78,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         final vExpireDate = userInfo?['v_expire_date'] as String?;
         final balance = (userInfo?['balance'] as num?)?.toDouble();
         final monthlyQuota = userInfo?['monthly_quota'] as num?;
+        final maxDevices = (res.data['max_devices'] as num?)?.toInt() ??
+            (userInfo?['max_devices'] as num?)?.toInt() ??
+            3;
+        if (await request.isDeviceLimitExceeded(
+          username: username,
+          pToken: pToken,
+          vToken: vToken,
+          maxDevices: maxDevices,
+        )) {
+          _error(appLocalizations.deviceLimitReached(maxDevices));
+          return;
+        }
         await applyMonthlyQuota(monthlyQuota);
         await preferences.setLastLoginTime(DateTime.now());
         await preferences.setUsername(username);

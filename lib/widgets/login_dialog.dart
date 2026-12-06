@@ -26,6 +26,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
   final _pwd = TextEditingController();
   bool _obscure = true;
   bool _loading = false;
+  String? _errorMessage;
 
   @override
   void dispose() {
@@ -42,6 +43,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
       return;
     }
 
+    if (mounted) setState(() => _errorMessage = null);
     setState(() => _loading = true);
 
     try {
@@ -77,6 +79,18 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
         final vExpireDate = userInfo?['v_expire_date'] as String?;
         final balance = (userInfo?['balance'] as num?)?.toDouble();
         final monthlyQuota = userInfo?['monthly_quota'] as num?;
+        final maxDevices = (res.data['max_devices'] as num?)?.toInt() ??
+            (userInfo?['max_devices'] as num?)?.toInt() ??
+            3;
+        if (await request.isDeviceLimitExceeded(
+          username: username,
+          pToken: pToken,
+          vToken: vToken,
+          maxDevices: maxDevices,
+        )) {
+          _error(appLocalizations.deviceLimitReached(maxDevices));
+          return;
+        }
         await applyMonthlyQuota(monthlyQuota);
         await preferences.setLastLoginTime(DateTime.now());
         await preferences.setUsername(username);
@@ -174,7 +188,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
 
   void _error(String msg) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      setState(() => _errorMessage = msg);
     }
   }
 
@@ -210,6 +224,15 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
             ),
             onSubmitted: (_) => _login(),
           ),
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,

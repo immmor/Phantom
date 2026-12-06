@@ -58,6 +58,11 @@ const _extra = <String, List<String>>{
   'vip': ['VIP', 'VIP', 'VIP', 'VIP', 'VIP', 'VIP', 'VIP', 'VIP'],
   'deviceInfo': ['设备信息', 'Device info', 'デバイス情報', 'Информация об устройстве', '기기 정보', 'Información del dispositivo', 'Thông tin thiết bị', 'معلومات الجهاز'],
   'deviceInfoFailed': ['获取设备信息失败：', 'Failed to get device info: ', 'デバイス情報の取得に失敗：', 'Не удалось получить информацию об устройстве: ', '기기 정보를 가져오지 못했습니다: ', 'Error al obtener información del dispositivo: ', 'Lấy thông tin thiết bị thất bại: ', 'فشل في الحصول على معلومات الجهاز: '],
+  'connectedDevices': ['已连设备名', 'Connected devices', '接続デバイス名', 'Подключённые устройства', '연결된 기기', 'Dispositivos conectados', 'Thiết bị đã kết nối', 'الأجهزة المتصلة'],
+  'noConnectedDevices': ['暂无已连接设备', 'No connected devices', '接続中のデバイスはありません', 'Нет подключённых устройств', '연결된 기기가 없습니다', 'No hay dispositivos conectados', 'Không có thiết bị đã kết nối', 'لا توجد أجهزة متصلة'],
+  'unknownDevice': ['未知设备', 'Unknown device', '不明なデバイス', 'Неизвестное устройство', '알 수 없는 기기', 'Dispositivo desconocido', 'Thiết bị không xác định', 'جهاز غير معروف'],
+  'lastReported': ['最后上报', 'Last reported', '最終報告', 'Последняя отправка', '마지막 보고', 'Último informe', 'Báo cáo gần nhất', 'آخر إبلاغ'],
+  'deviceLimitReached': ['设备数已达上限，最多3台。', 'Device limit reached, max 3 devices.', 'デバイス数が上限に達しました。最大3台です。', 'Достигнут лимит устройств: максимум 3.', '기기 수가 상한에 도달했습니다. 최대 3대입니다.', 'Límite de dispositivos alcanzado: máximo 3.', 'Đã đạt giới hạn thiết bị, tối đa 3.', 'تم الوصول إلى حد الأجهزة، بحد أقصى 3.'],
 
   // 设备信息字段标签
   '系统': ['系统', 'System', 'システム', 'Система', '시스템', 'Sistema', 'Hệ thống', 'النظام'],
@@ -254,6 +259,12 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get vipLabel => _tr('vip');
   String get deviceInfo => _tr('deviceInfo');
   String get deviceInfoFailed => _tr('deviceInfoFailed');
+  String get connectedDevices => _tr('connectedDevices');
+  String get noConnectedDevices => _tr('noConnectedDevices');
+  String get unknownDevice => _tr('unknownDevice');
+  String get lastReported => _tr('lastReported');
+  String deviceLimitReached(int max) =>
+      _tr('deviceLimitReached').replaceAll('%d', '$max');
   String get annualPlan => _tr('annual');
   String get monthlyPlan => _tr('monthly');
 

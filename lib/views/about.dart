@@ -116,6 +116,8 @@ class _AboutViewState extends ConsumerState<AboutView>
                         const SizedBox(height: 12),
                         _buildDescCard(),
                         const SizedBox(height: 12),
+                        _buildConnectedDevicesCard(outline),
+                        const SizedBox(height: 12),
                         _buildDeviceCard(outline),
                       ],
                     ),
@@ -207,6 +209,42 @@ class _AboutViewState extends ConsumerState<AboutView>
     );
   }
 
+  Widget _buildConnectedDevicesCard(Color outline) {
+    return GlassSurface(
+      padding: const EdgeInsets.all(16),
+      borderRadius: BorderRadius.circular(16),
+      blur: 18,
+      tintOpacity: 0.3,
+      borderOpacity: 0.6,
+      boxShadow: const [],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.router,
+                size: 16,
+                color: context.colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                appLocalizations.connectedDevices,
+                style: context.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(height: 1, color: outline.withValues(alpha: 0.1)),
+          const SizedBox(height: 12),
+          const ConnectedDevicesView(),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDeviceCard(Color outline) {
     return GlassSurface(
       padding: const EdgeInsets.all(16),
@@ -240,6 +278,145 @@ class _AboutViewState extends ConsumerState<AboutView>
           const DeviceInfoView(showHeader: false),
         ],
       ),
+    );
+  }
+}
+
+class ConnectedDevicesView extends StatefulWidget {
+  const ConnectedDevicesView({super.key});
+
+  @override
+  State<ConnectedDevicesView> createState() => _ConnectedDevicesViewState();
+}
+
+class _ConnectedDevicesViewState extends State<ConnectedDevicesView> {
+  List<TrafficDevice> _devices = const [];
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final devices = await request.getTrafficDevices();
+    if (!mounted) return;
+    setState(() {
+      _devices = devices;
+      _loaded = true;
+    });
+  }
+
+  Widget _buildDeviceTile(TrafficDevice device) {
+    final name = device.name.isEmpty
+        ? appLocalizations.unknownDevice
+        : device.name;
+    final totalTraffic = _formatBytes(
+      (device.upTotal + device.downTotal).round(),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: context.colorScheme.outline.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: context.colorScheme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              Icons.devices_other,
+              size: 16,
+              color: context.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (device.updatedAt.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    device.updatedAt,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: context.colorScheme.onSurfaceVariant.opacity80,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            totalTraffic,
+            style: context.textTheme.labelMedium?.copyWith(
+              color: context.colorScheme.onSurfaceVariant.opacity80,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    if (_devices.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Center(
+          child: Column(
+            children: [
+              Icon(
+                Icons.devices_other,
+                size: 24,
+                color: context.colorScheme.onSurfaceVariant.opacity60,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                appLocalizations.noConnectedDevices,
+                style: context.textTheme.bodyMedium?.copyWith(
+                  color: context.colorScheme.onSurfaceVariant.opacity80,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      children: _devices
+          .map<Widget>(_buildDeviceTile)
+          .separated(const SizedBox(height: 8))
+          .toList(),
     );
   }
 }

@@ -143,6 +143,29 @@ Future<void> reloadAccountScopedCache(ProviderContainer container) async {
   await appController.reportTrafficUsage(force: true);
 }
 
+/// 退出登录时移除免费 / VIP 订阅，避免代理页继续显示旧账号节点。
+void clearAccountProfiles(ProviderContainer container) {
+  final profiles = container.read(profilesProvider);
+  final targets = profiles
+      .where(
+        (profile) =>
+            profile.url.contains('/free/clash') ||
+            profile.url.contains('/vip/clash') ||
+            profile.label == appLocalizations.freeNodes ||
+            profile.label == appLocalizations.vipNodes,
+      )
+      .toList();
+  if (targets.isEmpty) return;
+  final notifier = container.read(profilesProvider.notifier);
+  for (final profile in targets) {
+    notifier.del(profile.id);
+  }
+  final currentId = container.read(currentProfileIdProvider);
+  if (currentId != null && targets.any((profile) => profile.id == currentId)) {
+    container.read(currentProfileIdProvider.notifier).value = null;
+  }
+}
+
 /// 登录 / 切换账号时下载订阅。
 /// 强制走 DIRECT：此时还没有可用的新节点，走旧核心代理会失败。
 Future<Profile?> addProfileDirect(

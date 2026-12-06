@@ -4,6 +4,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:fl_clash/common/common.dart';
@@ -12,6 +13,31 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/cupertino.dart';
+
+typedef TrafficDevice = ({
+  String id,
+  String name,
+  double upTotal,
+  double downTotal,
+  String updatedAt,
+});
+
+Future<String> _currentDeviceName() async {
+  final data = (await DeviceInfoPlugin().deviceInfo).data;
+  for (final key in const [
+    'modelName',
+    'computerName',
+    'hostName',
+    'name',
+    'model',
+    'prettyName',
+    'productName',
+  ]) {
+    final value = data[key]?.toString().trim();
+    if (value != null && value.isNotEmpty) return value;
+  }
+  return Platform.operatingSystem;
+}
 
 class Request {
   static const _archMap = <Abi, String>{
@@ -126,6 +152,7 @@ class Request {
           'p_token': pToken,
           'v_token': vToken,
           'device_id': await preferences.getDeviceId(),
+          'device_name': await _currentDeviceName(),
           'up_total': up,
           'down_total': down,
         },
@@ -138,6 +165,70 @@ class Request {
       commonPrint.log('reportTraffic failed', logLevel: LogLevel.warning);
       return null;
     }
+  }
+
+  /// 读取指定账号下已上报过的设备列表；不传则使用当前登录账号
+  Future<List<TrafficDevice>> getTrafficDevices({
+    String? username,
+    String? pToken,
+    String? vToken,
+  }) async {
+    username ??= await preferences.getUsername();
+    pToken ??= await preferences.getPToken();
+    vToken ??= await preferences.getVToken();
+    if (username == null || username.isEmpty) return const [];
+    if (pToken == null && vToken == null) return const [];
+    try {
+      final response = await dio.post(
+        'https://api.funbua.uk/api/traffic/devices',
+        data: {
+          'username': username,
+          'p_token': pToken,
+          'v_token': vToken,
+        },
+        options: Options(responseType: ResponseType.json),
+      );
+      final data = response.data as Map<String, dynamic>;
+      if (data['code'] != 200) return const [];
+      final payload = data['data'];
+      final devices = payload is Map
+          ? payload['devices'] as List<dynamic>? ?? const <dynamic>[]
+          : const <dynamic>[];
+      return devices
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (e) => (
+              id: e['device_id']?.toString() ?? '',
+              name: e['device_name']?.toString() ?? '',
+              upTotal: (e['up_total'] as num?)?.toDouble() ?? 0,
+              downTotal: (e['down_total'] as num?)?.toDouble() ?? 0,
+              updatedAt: e['updated_at']?.toString() ?? '',
+            ),
+          )
+          .where((e) => e.id.isNotEmpty)
+          .toList();
+    } catch (e) {
+      commonPrint.log('getTrafficDevices failed', logLevel: LogLevel.warning);
+      return const [];
+    }
+  }
+
+  /// 当前设备未登记且账号设备数已达上限时返回 true
+  Future<bool> isDeviceLimitExceeded({
+    required String? username,
+    required String? pToken,
+    String? vToken,
+    required int maxDevices,
+  }) async {
+    if (username == null || username.isEmpty) return false;
+    final deviceId = await preferences.getDeviceId();
+    final devices = await getTrafficDevices(
+      username: username,
+      pToken: pToken,
+      vToken: vToken,
+    );
+    return !devices.any((d) => d.id == deviceId) &&
+        devices.length >= maxDevices;
   }
 
   final Map<String, IpInfo Function(Map<String, dynamic>)> _ipInfoSources = {
