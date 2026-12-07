@@ -5,6 +5,26 @@ const t = (d) => JSON.stringify(Object.fromEntries(LK.map(k => [k, d[k] ?? '']))
 const NP = { cn:'[系统通知]', en:'[System Notification]', jp:'[システム通知]', kr:'[시스템 알림]', es:'[Notificación del Sistema]', vi:'[Thông báo Hệ thống]', ar:'[إشعار النظام]', ru:'[Системное уведомление]' };
 const nt = (d) => t(Object.fromEntries(LK.map(k => [k, `${NP[k]} ${d[k] ?? ''}`])));
 
+// VIP 额外流量档位：与网页/App 的 9 个选项保持一致，服务端按此校验价格与容量
+const ADD_TRAFFIC_OPTIONS = [
+  { gb: 10, days: 7, price: 9 },
+  { gb: 10, days: 30, price: 12 },
+  { gb: 10, days: 90, price: 18 },
+  { gb: 30, days: 7, price: 18 },
+  { gb: 30, days: 30, price: 25 },
+  { gb: 30, days: 90, price: 35 },
+  { gb: 100, days: 7, price: 45 },
+  { gb: 100, days: 30, price: 59 },
+  { gb: 100, days: 90, price: 79 }
+];
+
+// 只认 9 档白名单内的流量包，隔离历史临时流量包
+const isAddTrafficPack = (pack) => ADD_TRAFFIC_OPTIONS.some(
+  option => option.gb === Number(pack.gb) &&
+    option.days === Number(pack.days) &&
+    option.price === Number(pack.price)
+);
+
 // 给管理员(immmor)推送外部通知：POST 表单（title/body/group/ttl）。不依赖 ctx，调用处直接 await
 const notifyAdmin = async (title, body) => {
   const url = 'https://notify.funbua.uk/W6qUt6AoVEN6nQYVnNnuQq';
@@ -542,17 +562,15 @@ async function smsCookieRefresh(env) {
     'user-agent': SMS_UA, 'x-requested-with': 'XMLHttpRequest',
     'cookie': 'cy_soft_session=jj6qg4qbdengu1v4jnnr48ga95nhhv2m;'
   };
-  await fetch('https://smsactive.org/login', {
+  // 登录 POST 会直接下发新的 cy_soft_session / cy_remember_token
+  const r = await fetch('https://smsactive.org/login', {
     method: 'POST', headers: h, signal: AbortSignal.timeout(10000),
     body: new URLSearchParams({
       emailInput: env.SMSACTIVATE_EMAIL || 'ninenine000099@gmail.com',
       passwordInput: env.SMSACTIVATE_PASSWORD || 'Wang123.'
     }).toString()
   });
-  // login.js: POST 不下发 cookie，登录后 GET panel 才拿到续期的 set-cookie
-  const r = await fetch('https://smsactive.org/index.php/panel', { headers: h, signal: AbortSignal.timeout(10000) });
-  const sc = r.headers.get('set-cookie') || '';
-  const cy = (sc.match(/cy_[a-z_]+=[^;,\s]+/g) || []).join('; ');
+  const cy = ((r.headers.get('set-cookie') || '').match(/cy_[a-z_]+=[^;,\s]+/g) || []).join('; ');
   if (!cy) throw new Error('重新登录未拿到有效 cookie');
   smsCookie = cy + ';';
   return smsCookie;
@@ -571,14 +589,13 @@ async function smsFetch(env, apiPath) {
       'cookie': smsCookie || env.SMSACTIVATE_COOKIE || DEFAULT_SMS_COOKIE
     }
   });
+  // 登录态失效时上游回 200 + 首页 HTML，不是 401，按响应体是否以 < 开头判断
+  const expired = async (res) => res.status === 401 || /^\s*</.test(await res.clone().text());
   let r = await call();
-  if (r.status === 401) {
-    try {
-      await smsCookieRefresh(env);
-      r = await call();
-    } catch (e) {
-      console.error('smsactivate 重新登录失败:', e);
-    }
+  if (await expired(r)) {
+    await smsCookieRefresh(env);
+    r = await call();
+    if (await expired(r)) throw new Error('smsactivate 登录态失效，自动续期后仍是登录页');
   }
   return r;
 }
@@ -626,33 +643,34 @@ function verifySign(method, target, bodyStr, ts, nc, fp) {
 }
 
 // ========== App 更新配置：版本号与更新日志由开发者手动维护 ==========
-// 下载链接固定指向 R2 的 latest/ 目录（文件名已去掉版本号，由 CI 生成别名）
+// 下载链接固定指向 R2 的 latest/ 目录，文件名带版本号，避免命中上一版缓存
 // 优先匹配 platform-arch，找不到时回退到 platform
 // iOS 暂无安装包，不放进下载表
 const R2_DOWNLOAD_BASE = 'https://download.funbua.uk/latest';
+const APP_UPDATE_VERSION = '1.2.3';
 const APP_UPDATE = {
-  version: '1.2.3',
+  version: APP_UPDATE_VERSION,
   // 强制更新：设置版本号后，本地版本与之不一致时必须更新，弹窗不可关闭；留空表示不强制
   // 例：forceUpdateVersion: '1.2.2' 表示低于/不等于 1.2.2 的用户必须更新
   forceUpdateVersion: '1.2.3',
   downloads: {
     // Android
-    'android-arm64': `${R2_DOWNLOAD_BASE}/Phantom-android-arm64.apk`,
-    'android-armv7': `${R2_DOWNLOAD_BASE}/Phantom-android-armv7.apk`,
-    'android-x64': `${R2_DOWNLOAD_BASE}/Phantom-android-x64.apk`,
-    android: `${R2_DOWNLOAD_BASE}/Phantom-android-arm64.apk`,
+    'android-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-arm64.apk`,
+    'android-armv7': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-armv7.apk`,
+    'android-x64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-x64.apk`,
+    android: `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-arm64.apk`,
     // macOS
-    'macos-arm64': `${R2_DOWNLOAD_BASE}/Phantom-macos-arm64.dmg`,
-    'macos-x64': `${R2_DOWNLOAD_BASE}/Phantom-macos-x64.dmg`,
-    macos: `${R2_DOWNLOAD_BASE}/Phantom-macos-arm64.dmg`,
+    'macos-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-macos-arm64.dmg`,
+    'macos-x64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-macos-x64.dmg`,
+    macos: `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-macos-arm64.dmg`,
     // Windows
-    'windows-x64': `${R2_DOWNLOAD_BASE}/Phantom-windows-x64.exe`,
-    'windows-arm64': `${R2_DOWNLOAD_BASE}/Phantom-windows-arm64.exe`,
-    windows: `${R2_DOWNLOAD_BASE}/Phantom-windows-x64.exe`,
+    'windows-x64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-windows-x64.exe`,
+    'windows-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-windows-arm64.exe`,
+    windows: `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-windows-x64.exe`,
     // Linux
-    'linux-x64': `${R2_DOWNLOAD_BASE}/Phantom-linux-x64.deb`,
-    'linux-arm64': `${R2_DOWNLOAD_BASE}/Phantom-linux-arm64.deb`,
-    linux: `${R2_DOWNLOAD_BASE}/Phantom-linux-x64.deb`
+    'linux-x64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-linux-x64.deb`,
+    'linux-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-linux-arm64.deb`,
+    linux: `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-linux-x64.deb`
   },
   changelog: [
     '视觉与交互体验优化',
@@ -764,7 +782,7 @@ export default {
           return resJson({ code: 400, msg: '缺少参数' }, 400);
         }
         const user = await DB.prepare(
-          'SELECT p_token, v_token, used_quota, quota_reset_date, monthly_quota, bonus_quota_monthly, bonus_expire_monthly, bonus_quota_annual, bonus_expire_annual FROM user WHERE username = ?'
+          'SELECT p_token, v_token, v_expire_date, used_quota, quota_reset_date, monthly_quota, bonus_quota_monthly, bonus_expire_monthly, bonus_quota_annual, bonus_expire_annual FROM user WHERE username = ?'
         ).bind(username).first();
         const authed = user && ((p.p_token && p.p_token === user.p_token) ||
           (p.v_token && p.v_token === user.v_token));
@@ -788,46 +806,48 @@ export default {
             now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds()
           ));
         }
-        // 基础额度 = 月配额 + 未过期的额外流量（MB）
-        const validDate = (v) => {
-          if (!v) return false;
-          const d = new Date(v.replace(' ', 'T') + 'Z');
-          return d > now;
-        };
-        const baseMb = (Number(user.monthly_quota) || 0) +
-          (validDate(user.bonus_expire_monthly) ? Number(user.bonus_quota_monthly) || 0 : 0) +
-          (validDate(user.bonus_expire_annual) ? Number(user.bonus_quota_annual) || 0 : 0);
-        const overflowBefore = Math.max(0, usedQuota - baseMb);
-        usedQuota += delta / (1024 * 1024);
-        const overflowAfter = Math.max(0, usedQuota - baseMb);
-        // 超出基础额度的部分，按到期时间从早到晚扣临时流量包（GB）
-        let packDeltaGb = (overflowAfter - overflowBefore) / 1024;
+
+        // 先扣月配额，溢出部分再按到期时间从早到晚扣流量包
+        let remainingMb = delta / (1024 * 1024);
+        const monthlyQuotaMb = Number(user.monthly_quota) || 0;
+        const monthlyRoomMb = Math.max(0, monthlyQuotaMb - usedQuota);
+        const monthlyUsedMb = Math.min(monthlyRoomMb, remainingMb);
+        usedQuota += monthlyUsedMb;
+        remainingMb -= monthlyUsedMb;
+        let packDeltaGb = remainingMb / 1024;
+
         const nowStr = now.toISOString().slice(0, 19).replace('T', ' ');
         const resetStr = resetAt.toISOString().slice(0, 19).replace('T', ' ');
+        const packRows = ((await DB.prepare(
+          'SELECT id, gb, used, days, price, expire, created_at FROM traffic_packs WHERE username = ? AND expire > ? ORDER BY expire ASC, created_at ASC'
+        ).bind(username, nowStr).all()).results || []).filter(isAddTrafficPack);
+
         const batch = [
           DB.prepare(
             'INSERT INTO traffic_devices (device_id, username, device_name, up_total, down_total, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET username = excluded.username, device_name = excluded.device_name, up_total = MAX(up_total, excluded.up_total), down_total = MAX(down_total, excluded.down_total), updated_at = excluded.updated_at'
           ).bind(deviceId, username, deviceName, up, down, nowStr),
         ];
-        if (packDeltaGb > 0 && delta > 0) {
-          const packs = await DB.prepare(
-            'SELECT id, gb, used FROM traffic_packs WHERE username = ? AND expire > ? ORDER BY expire ASC, created_at ASC'
-          ).bind(username, nowStr).all();
-          for (const pack of packs.results || []) {
-            if (packDeltaGb <= 0) break;
-            const remain = Math.max(0, (Number(pack.gb) || 0) - (Number(pack.used) || 0));
-            if (remain <= 0) continue;
-            const take = Math.min(remain, packDeltaGb);
-            batch.push(
-              DB.prepare('UPDATE traffic_packs SET used = used + ? WHERE id = ?').bind(take, pack.id)
-            );
-            packDeltaGb -= take;
-          }
+        for (const pack of packRows) {
+          if (packDeltaGb <= 0) break;
+          const packGb = Number(pack.gb) || 0;
+          const packUsedGb = Number(pack.used) || 0;
+          const remainGb = Math.max(0, packGb - packUsedGb);
+          if (remainGb <= 0) continue;
+          const takeGb = Math.min(remainGb, packDeltaGb);
+          pack.used = packUsedGb + takeGb;
+          packDeltaGb -= takeGb;
+          batch.push(
+            DB.prepare('UPDATE traffic_packs SET used = ? WHERE id = ?').bind(pack.used, pack.id)
+          );
         }
+        const bonusTotalGb = packRows.reduce((sum, pack) => sum + (Number(pack.gb) || 0), 0);
+        const bonusUsedGb = packRows.reduce((sum, pack) => sum + (Number(pack.used) || 0), 0);
+        const bonusRemainingGb = Math.max(0, bonusTotalGb - bonusUsedGb);
+
         batch.push(
           DB.prepare(
-            'UPDATE user SET used_quota = ?, quota_reset_date = ?, temp_traffic_used = COALESCE((SELECT SUM(used) FROM traffic_packs WHERE username = ? AND expire > ?), 0) WHERE username = ?'
-          ).bind(usedQuota, resetStr, username, nowStr, username)
+            'UPDATE user SET used_quota = ?, quota_reset_date = ? WHERE username = ?'
+          ).bind(usedQuota, resetStr, username)
         );
         await DB.batch(batch);
         const sums = await DB.prepare(
@@ -838,6 +858,17 @@ export default {
           data: {
             used_quota: usedQuota,
             monthly_quota: user.monthly_quota,
+            bonus_total_gb: bonusTotalGb,
+            bonus_used_gb: bonusUsedGb,
+            bonus_remaining_gb: bonusRemainingGb,
+            bonus_packs: packRows.map(pack => ({
+              id: pack.id,
+              gb: Number(pack.gb) || 0,
+              used: Number(pack.used) || 0,
+              days: Number(pack.days) || 0,
+              price: Number(pack.price) || 0,
+              expire: pack.expire
+            })),
             up_total: sums?.up || 0,
             down_total: sums?.down || 0,
             quota_reset_date: resetStr
@@ -2634,7 +2665,7 @@ export default {
       if (path === '/api/add-traffic' && request.method === 'PUT') {
         try {
           const params = await request.json();
-          const { username, price = 0, gb = 150, duration = 30, p_token } = params;
+          const { username, price = 0, gb = 0, days = 0, duration, p_token } = params;
 
           if (!username) return resJson({ code: 400, msg: '缺少username参数' }, 400);
 
@@ -2646,8 +2677,14 @@ export default {
           const tokenUser = await DB.prepare('SELECT username FROM user WHERE p_token = ?').bind(authToken).first();
           if (!tokenUser || tokenUser.username !== username) return resJson({ code: 403, msg: '无权操作该账号' }, 403);
 
+          const addGb = parseFloat(gb);
+          const addDays = parseInt(days, 10);
           const addPrice = parseFloat(price);
-          const addMb = Math.round(parseFloat(gb) * 1024);
+          const option = ADD_TRAFFIC_OPTIONS.find(
+            item => item.gb === addGb && item.days === addDays && item.price === addPrice
+          );
+          if (!option) return resJson({ code: 400, msg: '流量档位无效' }, 400);
+          const addMb = Math.round(addGb * 1024);
 
           const user = await DB
             .prepare('SELECT balance, v_expire_date, bonus_quota_monthly, bonus_expire_monthly, bonus_quota_annual, bonus_expire_annual, vorders FROM user WHERE username = ?')
@@ -2667,18 +2704,25 @@ export default {
             return resJson({ code: 400, msg: '余额不足，请先充值', balance: user.balance, required: addPrice }, 400);
           }
 
-          // 额外流量有效期 = min(购买当下 + 套餐时长, VIP 过期日)，确保不超过 VIP 本身有效期
-          const dur = parseInt(duration, 10) === 365 ? 365 : 30;
-          const isAnnual = dur === 365;
-          const packageExpire = new Date(now.getTime() + dur * 24 * 60 * 60 * 1000);
-          const bonusExpire = (packageExpire < expireDate ? packageExpire : expireDate).toISOString().slice(0, 19).replace('T', ' ');
+          // 流量包自身有效期 = min(购买当下 + 所选天数, VIP 到期日)
+          const planDuration = parseInt(duration, 10);
+          const isAnnual = planDuration === 365 ||
+            (!planDuration && (expireDate.getTime() - now.getTime()) > 180 * 24 * 60 * 60 * 1000);
+          const packageExpire = new Date(now.getTime() + addDays * 24 * 60 * 60 * 1000);
+          const packExpireDate = packageExpire < expireDate ? packageExpire : expireDate;
+          let bonusExpireDate = packExpireDate;
 
           // 月/年独立两个流量桶，互不覆盖；购买时若桶已过期则先清零再累加
           const qKey = isAnnual ? 'bonus_quota_annual' : 'bonus_quota_monthly';
           const eKey = isAnnual ? 'bonus_expire_annual' : 'bonus_expire_monthly';
           const curExpire = user[eKey];
           const curQuota = parseInt(user[qKey], 10) || 0;
-          const expired = curExpire ? new Date(curExpire.replace(' ', 'T') + 'Z') <= now : true;
+          const curExpireDate = curExpire ? new Date(curExpire.replace(' ', 'T') + 'Z') : null;
+          const expired = !curExpireDate || curExpireDate <= now;
+          // 聚合字段只为兼容旧客户端保留较长到期时间，不覆盖流量包自身到期
+          if (!expired && curExpireDate > bonusExpireDate) bonusExpireDate = curExpireDate;
+          const packExpire = packExpireDate.toISOString().slice(0, 19).replace('T', ' ');
+          const bonusExpire = bonusExpireDate.toISOString().slice(0, 19).replace('T', ' ');
           const newQuota = (expired ? 0 : curQuota) + addMb;
 
           let vorders = [];
@@ -2686,10 +2730,11 @@ export default {
           const newOrder = {
             id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
             type: 'traffic',
-            gb: parseFloat(gb),
-            duration: dur,
+            gb: addGb,
+            days: addDays,
+            duration: isAnnual ? 365 : 30,
             price: addPrice,
-            expire: bonusExpire,
+            expire: packExpire,
             created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
             method: 'balance',
             status: 'success'
@@ -2698,17 +2743,22 @@ export default {
           if (vorders.length > 50) vorders = vorders.slice(0, 50);
           const vordersStr = JSON.stringify(vorders);
 
-          const result = await DB
-            .prepare(`UPDATE user SET balance = balance - ?, ${qKey} = ?, ${eKey} = ?, vorders = ? WHERE username = ?`)
-            .bind(addPrice, newQuota, bonusExpire, vordersStr, username)
-            .run();
+          const packId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+          const createdAt = now.toISOString().slice(0, 19).replace('T', ' ');
+          const result = await DB.batch([
+            DB.prepare(`UPDATE user SET balance = balance - ?, ${qKey} = ?, ${eKey} = ?, vorders = ? WHERE username = ?`)
+              .bind(addPrice, newQuota, bonusExpire, vordersStr, username),
+            DB.prepare('INSERT INTO traffic_packs (id, username, gb, used, days, price, expire, created_at) VALUES (?, ?, ?, 0, ?, ?, ?, ?)')
+              .bind(packId, username, addGb, addDays, addPrice, packExpire, createdAt)
+          ]);
+          const userUpdate = result[0];
 
-          if (result.success && result.meta.changes > 0) {
+          if (userUpdate.success && userUpdate.meta.changes > 0) {
             const nowTime = new Date().toISOString().slice(0, 19).replace('T', ' ');
             await DB
               .prepare('INSERT INTO messages (username, content, created_at, is_read) VALUES (?, ?, ?, 0)')
-              .bind('immmor', `用户 ${username} 增加流量成功！${gb}GB（${isAnnual ? '年付' : '月付'}），金额：${addPrice}元`, nowTime).run();
-              await notifyAdmin('增加流量', `用户 ${username} 增加流量成功！${gb}GB（${isAnnual ? '年付' : '月付'}），金额：${addPrice}元`);
+              .bind('immmor', `用户 ${username} 增加流量成功！${addGb}GB / ${addDays}天（${isAnnual ? '年付' : '月付'}），金额：${addPrice}元`, nowTime).run();
+              await notifyAdmin('增加流量', `用户 ${username} 增加流量成功！${addGb}GB / ${addDays}天（${isAnnual ? '年付' : '月付'}），金额：${addPrice}元`);
 
             const updated = await DB
               .prepare('SELECT balance, bonus_quota_monthly, bonus_expire_monthly, bonus_quota_annual, bonus_expire_annual, vorders FROM user WHERE username = ?')
@@ -2725,7 +2775,15 @@ export default {
                 bonus_quota_annual: updated.bonus_quota_annual,
                 bonus_expire_annual: updated.bonus_expire_annual,
                 vorders: updated.vorders,
-                gb: parseFloat(gb)
+                gb: addGb,
+                days: addDays,
+                pack: {
+                  id: packId,
+                  gb: addGb,
+                  days: addDays,
+                  price: addPrice,
+                  expire: packExpire
+                }
               }
             });
           } else {
@@ -2734,122 +2792,6 @@ export default {
         } catch (err) {
           console.error('增加流量错误:', err);
           return resJson({ code: 500, msg: '增加流量失败', error: err.message }, 500);
-        }
-      }
-
-      // ========== 购买临时流量包接口（独立于VIP「增加额外流量」） ==========
-      if (path === '/api/buy-temp-traffic' && request.method === 'PUT') {
-        try {
-          const params = await request.json();
-          const { username, price = 0, gb = 0, days = 7, p_token } = params;
-          if (!username) return resJson({ code: 400, msg: '缺少username参数' }, 400);
-
-          // p_token 鉴权（校验有效性 + 归属）
-          const authToken = p_token || (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
-          if (!authToken) return resJson({ code: 401, msg: '缺少 p_token，请先登录' }, 401);
-          const tokenExp = getLoginExp(authToken);
-          if (!tokenExp || Date.now() > tokenExp) return resJson({ code: 401, msg: '登录已过期，请重新登录' }, 401);
-          const tokenUser = await DB.prepare('SELECT username FROM user WHERE p_token = ?').bind(authToken).first();
-          if (!tokenUser || tokenUser.username !== username) return resJson({ code: 403, msg: '无权操作该账号' }, 403);
-
-          const addGb = parseFloat(gb);
-          const addPrice = parseFloat(price);
-          const expDays = parseInt(days, 10) || 7;
-          if (!(addGb > 0)) return resJson({ code: 400, msg: '流量包容量无效' }, 400);
-
-          const user = await DB
-            .prepare('SELECT balance, temp_traffic_quota, temp_traffic_used, data_token, data_expire_date, data_link_clash, data_link_v2ray, vorders FROM user WHERE username = ?')
-            .bind(username)
-            .first();
-          if (!user) return resJson({ code: 404, msg: '用户不存在' }, 404);
-
-          if (user.balance < addPrice) {
-            return resJson({ code: 400, msg: '余额不足，请先充值', balance: user.balance, required: addPrice }, 400);
-          }
-
-          const now = new Date();
-          const exp = user.data_expire_date ? new Date(user.data_expire_date.replace(' ', 'T') + 'Z') : null;
-          const expired = !exp || exp <= now;
-          // 未过期则叠加剩余流量，过期则清零重新计；已用量过期后归零
-          const newQuota = (expired ? 0 : (parseFloat(user.temp_traffic_quota) || 0)) + addGb;
-          const newUsed = expired ? 0 : (parseFloat(user.temp_traffic_used) || 0);
-          // 有效期：从购买当下起算 days 天（默认 7 天），过期清零
-          const newExpire = new Date(now.getTime() + expDays * 24 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
-
-          // 确保令牌与配置链接存在（缺失才生成/补全）
-          let dToken = user.data_token || '';
-          let clashUrl = user.data_link_clash || '';
-          let v2rayUrl = user.data_link_v2ray || '';
-          if (!dToken || !clashUrl || !v2rayUrl) {
-            dToken = dToken || generateVToken();
-            const linkConfig = await DB
-              .prepare('SELECT key, value FROM link WHERE key IN (?, ?, ?, ?)')
-              .bind('clash_traffic', 'v2ray_traffic', 'clash_monthly', 'v2ray_monthly')
-              .all();
-            const config = {};
-            (linkConfig.results || []).forEach(row => { config[row.key] = row.value; });
-            clashUrl = clashUrl || config.clash_traffic || config.clash_monthly || '';
-            v2rayUrl = v2rayUrl || config.v2ray_traffic || config.v2ray_monthly || '';
-          }
-
-          let vorders = [];
-          try { vorders = JSON.parse(user.vorders || '[]'); } catch (e) { vorders = []; }
-          const newOrder = {
-            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-            type: 'temp_traffic',
-            gb: addGb,
-            days: expDays,
-            price: addPrice,
-            expire: newExpire,
-            created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
-            method: 'balance',
-            status: 'success'
-          };
-          vorders.unshift(newOrder);
-          if (vorders.length > 50) vorders = vorders.slice(0, 50);
-          const vordersStr = JSON.stringify(vorders);
-
-          const packId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-          const createdAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
-          const batchResult = await DB.batch([
-            DB.prepare('UPDATE user SET balance = balance - ?, temp_traffic_quota = ?, temp_traffic_used = ?, data_expire_date = ?, data_token = ?, data_link_clash = ?, data_link_v2ray = ?, vorders = ? WHERE username = ?')
-              .bind(addPrice, newQuota, newUsed, newExpire, dToken, clashUrl, v2rayUrl, vordersStr, username),
-            DB.prepare('INSERT INTO traffic_packs (id, username, gb, used, days, price, expire, created_at) VALUES (?, ?, ?, 0, ?, ?, ?, ?)')
-              .bind(packId, username, addGb, expDays, addPrice, newExpire, createdAt),
-          ]);
-          const result = batchResult[0];
-
-          if (result.success && result.meta.changes > 0) {
-            const nowTime = new Date().toISOString().slice(0, 19).replace('T', ' ');
-            await DB
-              .prepare('INSERT INTO messages (username, content, created_at, is_read) VALUES (?, ?, ?, 0)')
-              .bind('immmor', `用户 ${username} 购买临时流量包成功！${addGb}GB（${expDays}天），金额：${addPrice}元`, nowTime).run();
-            await notifyAdmin('临时流量包', `用户 ${username} 购买临时流量包成功！${addGb}GB（${expDays}天），金额：${addPrice}元`);
-
-            const updated = await DB
-              .prepare('SELECT balance, temp_traffic_quota, temp_traffic_used, data_token, data_expire_date, data_link_clash, data_link_v2ray FROM user WHERE username = ?')
-              .bind(username)
-              .first();
-
-            return resJson({
-              code: 200,
-              msg: '购买成功',
-              data: {
-                balance: updated.balance,
-                temp_traffic_quota: updated.temp_traffic_quota,
-                temp_traffic_used: updated.temp_traffic_used,
-                data_token: updated.data_token,
-                data_expire_date: updated.data_expire_date,
-                data_link_clash: updated.data_link_clash,
-                data_link_v2ray: updated.data_link_v2ray,
-                vorders: updated.vorders
-              }
-            });
-          }
-          return resJson({ code: 500, msg: '购买失败，请重试' }, 500);
-        } catch (err) {
-          console.error('购买临时流量包错误:', err);
-          return resJson({ code: 500, msg: '购买失败', error: err.message }, 500);
         }
       }
 
@@ -2897,7 +2839,7 @@ export default {
           if (!username) return resJson({ code: 400, msg: '缺少username参数' }, 400);
 
           let user = await DB
-            .prepare('SELECT username, v_expire_date, v_token, v_link_clash, v_link_v2ray, auto_rewn, balance, price_plan, monthly_quota, used_quota, quota_reset_date, bonus_quota_monthly, bonus_expire_monthly, bonus_quota_annual, bonus_expire_annual FROM user WHERE username = ?')
+            .prepare('SELECT username, v_expire_date, v_token, v_link_clash, v_link_v2ray, auto_rewn, balance, price_plan, monthly_quota, used_quota, quota_reset_date, bonus_quota_monthly, bonus_expire_monthly, bonus_quota_annual, bonus_expire_annual, max_devices FROM user WHERE username = ?')
             .bind(username)
             .first();
 
@@ -2908,6 +2850,25 @@ export default {
           let isVipValid = expireDate && expireDate > now;
           let daysRemaining = isVipValid ? Math.max(0, Math.ceil((expireDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))) : 0;
 
+          const nowStr = now.toISOString().slice(0, 19).replace('T', ' ');
+          const packsResult = await DB.prepare(
+            'SELECT id, gb, used, days, price, expire, created_at FROM traffic_packs WHERE username = ? AND expire > ? ORDER BY expire ASC, created_at ASC'
+          ).bind(username, nowStr).all();
+          const bonusPacks = (isVipValid ? packsResult.results || [] : [])
+            .filter(isAddTrafficPack)
+            .map(pack => ({
+            id: pack.id,
+            gb: Number(pack.gb) || 0,
+            used: Number(pack.used) || 0,
+            days: Number(pack.days) || 0,
+            price: Number(pack.price) || 0,
+            expire: pack.expire,
+            created_at: pack.created_at
+          }));
+          const bonusTotalGb = bonusPacks.reduce((sum, pack) => sum + pack.gb, 0);
+          const bonusUsedGb = bonusPacks.reduce((sum, pack) => sum + pack.used, 0);
+          const bonusRemainingGb = Math.max(0, bonusTotalGb - bonusUsedGb);
+
           return resJson({
             code: 200, msg: '查询成功',
             data: {
@@ -2916,49 +2877,12 @@ export default {
               monthly_quota: user.monthly_quota, used_quota: user.used_quota, quota_reset_date: user.quota_reset_date,
               bonus_quota_monthly: user.bonus_quota_monthly, bonus_expire_monthly: user.bonus_expire_monthly,
               bonus_quota_annual: user.bonus_quota_annual, bonus_expire_annual: user.bonus_expire_annual,
-              is_vip_valid: isVipValid, days_remaining: daysRemaining, auto_renew: !!user.auto_rewn
-            }
-          });
-        } catch (err) {
-          return resJson({ code: 500, msg: '查询失败', error: err.message }, 500);
-        }
-      }
-
-      // ========== 查询用户临时流量包状态接口（只读，类似 /api/vip-status） ==========
-      if (path === '/api/traffic-status' && request.method === 'GET') {
-        try {
-          const username = url.searchParams.get('username');
-          if (!username) return resJson({ code: 400, msg: '缺少username参数' }, 400);
-
-          const user = await DB
-            .prepare('SELECT username, data_expire_date, data_token, data_link_clash, data_link_v2ray, temp_traffic_quota, temp_traffic_used FROM user WHERE username = ?')
-            .bind(username)
-            .first();
-
-          if (!user) return resJson({ code: 404, msg: '用户不存在' }, 404);
-
-          const now = new Date();
-          const expireDate = user.data_expire_date ? new Date(user.data_expire_date.replace(' ', 'T') + 'Z') : null;
-          const isTrafficValid = !!(expireDate && expireDate > now);
-          const daysRemaining = isTrafficValid ? Math.max(0, Math.ceil((expireDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))) : 0;
-          const nowStr = now.toISOString().slice(0, 19).replace('T', ' ');
-          const packs = await DB.prepare(
-            'SELECT id, gb, used, days, expire, created_at FROM traffic_packs WHERE username = ? AND expire > ? ORDER BY expire ASC, created_at ASC'
-          ).bind(username, nowStr).all();
-
-          return resJson({
-            code: 200, msg: '查询成功',
-            data: {
-              username: user.username,
-              data_expire_date: user.data_expire_date,
-              data_token: user.data_token,
-              data_link_clash: user.data_link_clash,
-              data_link_v2ray: user.data_link_v2ray,
-              temp_traffic_quota: user.temp_traffic_quota,
-              temp_traffic_used: user.temp_traffic_used,
-              is_traffic_valid: isTrafficValid,
-              days_remaining: daysRemaining,
-              packs: packs.results || []
+              bonus_total_gb: bonusTotalGb,
+              bonus_used_gb: bonusUsedGb,
+              bonus_remaining_gb: bonusRemainingGb,
+              bonus_packs: bonusPacks,
+              is_vip_valid: isVipValid, days_remaining: daysRemaining, auto_renew: !!user.auto_rewn,
+              max_devices: Number(user.max_devices) || 3
             }
           });
         } catch (err) {
@@ -3723,103 +3647,6 @@ rules:
         }
       }
 
-      // ========== 临时流量包 Clash节点接口 ==========
-      if (path === '/traffic/clash' && request.method === 'GET') {
-        try {
-          const dToken = url.searchParams.get('v');
-          if (!dToken) return resJson({ code: 400, msg: '缺少v参数' }, 400);
-          const user = await DB
-            .prepare('SELECT data_expire_date, data_token, username, data_link_clash, fetch_link FROM user WHERE data_token = ?')
-            .bind(dToken)
-            .first();
-          if (!user) return resJson({ code: 404, msg: 'Token无效' }, 404);
-          const now = new Date();
-          const expireDate = user.data_expire_date ? new Date(user.data_expire_date) : null;
-          if (!expireDate || expireDate < now) {
-            const expiredConfig = `mixed-port: 7890
-allow-lan: false
-bind-address: "*"
-mode: rule
-log-level: info
-dns:
-  enable: true
-  nameserver:
-    - 1.1.1.1
-    - 8.8.8.8
-proxies:
-  - name: "Traffic-Expired-Server"
-    type: vmess
-    server: expired.phantom.funbua.uk
-    port: 443
-    uuid: ${crypto.randomUUID()}
-    alterId: 0
-    cipher: auto
-    tls: true
-    servername: expired.phantom.funbua.uk
-proxy-groups:
-  - name: "PROXY"
-    type: select
-    proxies:
-      - "Traffic-Expired-Server"
-rules:
-  - MATCH,PROXY`;
-            return new Response(expiredConfig, {
-              headers: { 'Content-Type': 'text/yaml; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Content-Disposition': `attachment; filename="traffic-expired.yaml"` }
-            });
-          }
-          const trafficUrl = user.data_link_clash;
-          const response = await fetch(trafficUrl);
-          if (!response.ok) return resJson({ code: 404, msg: '流量包节点配置不存在' }, 404);
-          const configText = await response.text();
-          const beijingTime = new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
-          const fetchLink = user.fetch_link ? JSON.parse(user.fetch_link) : [];
-          fetchLink.unshift({ type: 'traffic', protocol: 'clash', fetchTime: beijingTime, ip: request.headers.get('CF-Connecting-IP') || 'unknown', location: [request.headers.get('CF-IPCountry'), request.headers.get('CF-IPRegion'), request.headers.get('CF-IPCity')].filter(Boolean).join(' ') || 'unknown', domain: new URL(request.url).hostname, link: trafficUrl });
-          if (fetchLink.length > 50) fetchLink.pop();
-          await DB.prepare('UPDATE user SET fetch_link = ? WHERE username = ?').bind(JSON.stringify(fetchLink), user.username).run();
-          return new Response(configText, {
-            headers: { 'Content-Type': 'text/yaml; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Content-Disposition': `attachment; filename="traffic.yaml"` }
-          });
-        } catch (err) {
-          return resJson({ code: 500, msg: '获取流量包节点配置失败', error: err.message }, 500);
-        }
-      }
-
-      // ========== 临时流量包 V2Ray节点接口 ==========
-      if (path === '/traffic/v2ray' && request.method === 'GET') {
-        try {
-          const dToken = url.searchParams.get('v');
-          if (!dToken) return resJson({ code: 400, msg: '缺少v参数' }, 400);
-          const user = await DB
-            .prepare('SELECT data_expire_date, data_token, username, data_link_v2ray, fetch_link FROM user WHERE data_token = ?')
-            .bind(dToken)
-            .first();
-          if (!user) return resJson({ code: 404, msg: 'Token无效' }, 404);
-          const now = new Date();
-          const expireDate = user.data_expire_date ? new Date(user.data_expire_date) : null;
-          if (!expireDate || expireDate < now) {
-            const v2rayConfig = JSON.stringify({ v: '2', ps: 'Traffic-Expired-Server', add: 'expired.phantom.funbua.uk', port: '443', id: crypto.randomUUID(), aid: '0', net: 'ws', type: 'none', host: '', path: '', tls: 'tls', sni: 'expired.phantom.funbua.uk' });
-            const expiredConfig = 'vmess://' + btoa(v2rayConfig);
-            return new Response(expiredConfig, {
-              headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Content-Disposition': `attachment; filename="traffic-expired.txt"` }
-            });
-          }
-          const trafficUrl = user.data_link_v2ray;
-          const response = await fetch(trafficUrl);
-          if (!response.ok) return resJson({ code: 404, msg: '流量包节点配置不存在' }, 404);
-          const configText = await response.text();
-          const beijingTime = new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
-          const fetchLink = user.fetch_link ? JSON.parse(user.fetch_link) : [];
-          fetchLink.unshift({ type: 'traffic', protocol: 'v2ray', fetchTime: beijingTime, ip: request.headers.get('CF-Connecting-IP') || 'unknown', location: [request.headers.get('CF-IPCountry'), request.headers.get('CF-IPRegion'), request.headers.get('CF-IPCity')].filter(Boolean).join(' ') || 'unknown', domain: new URL(request.url).hostname, link: trafficUrl });
-          if (fetchLink.length > 50) fetchLink.pop();
-          await DB.prepare('UPDATE user SET fetch_link = ? WHERE username = ?').bind(JSON.stringify(fetchLink), user.username).run();
-          return new Response(configText, {
-            headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Content-Disposition': `attachment; filename="traffic.txt"` }
-          });
-        } catch (err) {
-          return resJson({ code: 500, msg: '获取流量包节点配置失败', error: err.message }, 500);
-        }
-      }
-
       // ========== 签到接口 ==========
       if (path === '/api/checkin' && request.method === 'POST') {
         try {
@@ -4297,52 +4124,6 @@ ${contract.contract_content.replace(/<script[^>]*>.*?<\/script>/gi, '')}
         } catch (err) {
           console.error('重置Token错误:', err);
           return resJson({ code: 500, msg: 'Token重置失败', error: err.message }, 500);
-        }
-      }
-
-      // ========== 生成/重置临时流量包 data_token ==========
-      if (path === '/api/reset-dtoken' && request.method === 'PUT') {
-        try {
-          const params = await request.json();
-          const { username, p_token: bodyToken } = params;
-          const authToken = bodyToken || (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
-          if (!username) return resJson({ code: 400, msg: '缺少username参数' }, 400);
-          if (!authToken) return resJson({ code: 401, msg: '缺少 p_token，请先登录' }, 401);
-          const tokenUser = await DB.prepare('SELECT username FROM user WHERE p_token = ?').bind(authToken).first();
-          if (!tokenUser || tokenUser.username !== username) {
-            return resJson({ code: 403, msg: '无权操作该账号' }, 403);
-          }
-
-          // 流量包配置地址：优先流量包专用（clash_traffic/v2ray_traffic），缺省回退到月付链接
-          const linkConfig = await DB
-            .prepare('SELECT key, value FROM link WHERE key IN (?, ?, ?, ?)')
-            .bind('clash_traffic', 'v2ray_traffic', 'clash_monthly', 'v2ray_monthly')
-            .all();
-          const config = {};
-          (linkConfig.results || []).forEach(row => { config[row.key] = row.value; });
-          const clashUrl = config.clash_traffic || config.clash_monthly || '';
-          const v2rayUrl = config.v2ray_traffic || config.v2ray_monthly || '';
-
-          const user = await DB.prepare('SELECT username, data_token, data_expire_date, data_link_clash, data_link_v2ray, temp_traffic_quota, temp_traffic_used FROM user WHERE username = ?').bind(username).first();
-          if (!user) return resJson({ code: 404, msg: '用户不存在' }, 404);
-
-          // 仅当令牌或配置链接缺失时才补全；有效期 data_expire_date 由购买决定，这里不擅自给有效期
-          if (user.data_token && user.data_link_clash && user.data_link_v2ray) {
-            return resJson({ code: 200, msg: 'Token仍有效', data: { username: user.username, data_token: user.data_token, data_expire_date: user.data_expire_date, data_link_clash: user.data_link_clash, data_link_v2ray: user.data_link_v2ray, temp_traffic_quota: user.temp_traffic_quota, temp_traffic_used: user.temp_traffic_used } });
-          }
-
-          const newDToken = generateVToken();
-          const result = await DB.prepare('UPDATE user SET data_token = ?, data_link_clash = ?, data_link_v2ray = ? WHERE username = ?')
-            .bind(newDToken, clashUrl, v2rayUrl, username)
-            .run();
-          if (result.success && result.meta.changes > 0) {
-            const updated = await DB.prepare('SELECT username, data_expire_date, data_token, data_link_clash, data_link_v2ray, temp_traffic_quota, temp_traffic_used FROM user WHERE username = ?').bind(username).first();
-            return resJson({ code: 200, msg: 'Token生成成功', data: { username: updated.username, data_token: updated.data_token, data_expire_date: updated.data_expire_date, data_link_clash: updated.data_link_clash, data_link_v2ray: updated.data_link_v2ray, temp_traffic_quota: updated.temp_traffic_quota, temp_traffic_used: updated.temp_traffic_used } });
-          }
-          return resJson({ code: 500, msg: 'Token生成失败，请重试' }, 500);
-        } catch (err) {
-          console.error('生成data_token错误:', err);
-          return resJson({ code: 500, msg: 'Token生成失败', error: err.message }, 500);
         }
       }
 

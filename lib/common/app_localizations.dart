@@ -175,7 +175,8 @@ const _extra = <String, List<String>>{
   // 流量包
   'trafficPack': ['流量包', 'Traffic packs', '流量パック', 'Пакеты трафика', '트래픽 패키지', 'Paquetes de tráfico', 'Gói lưu lượng', 'حزم البيانات'],
   'days': ['天', ' days', '日', ' дн.', '일', ' días', ' ngày', ' يوم'],
-  'buyTrafficConfirm': ['确定购买 {name} 吗？', 'Buy {name}?', '{name} を購入しますか？', 'Купить {name}?', '{name}을(를) 구매하시겠습니까?', '¿Comprar {name}?', 'Mua {name}?', 'هل تريد شراء {name}؟'],
+  'buyTrafficConfirm': ['确定购买 {name}，¥{price} 吗？', 'Buy {name} for ¥{price}?', '{name} を¥{price}で購入しますか？', 'Купить {name} за ¥{price}?', '{name}을(를) ¥{price}에 구매하시겠습니까?', '¿Comprar {name} por ¥{price}?', 'Mua {name} với ¥{price}?', 'هل تريد شراء {name} مقابل ¥{price}؟'],
+  'trafficPackExpiryNote': ['流量包到期时间不超过 VIP', 'Traffic pack expiry will not exceed VIP validity', '流量パックの有効期限はVIPを超えません', 'Срок действия пакета трафика не превышает срок действия VIP', '트래픽 패키지 만료는 VIP 기간을 넘지 않습니다', 'La caducidad del paquete no supera la validez de VIP', 'Hạn gói lưu lượng không vượt quá thời hạn VIP', 'تنتهي صلاحية حزمة البيانات قبل أو مع انتهاء VIP'],
   'buyTrafficSuccess': ['流量包购买成功', 'Traffic pack purchased', '流量パックを購入しました', 'Пакет трафика куплен', '트래픽 패키지 구매 완료', 'Paquete de tráfico comprado', 'Đã mua gói lưu lượng', 'تم شراء حزمة البيانات'],
   'buyFailed': ['购买失败', 'Purchase failed', '購入に失敗しました', 'Не удалось купить', '구매 실패', 'Error en la compra', 'Mua thất bại', 'فشل الشراء'],
   'packRemaining': ['剩余 {v}GB', 'Remaining {v}GB', '残り {v}GB', 'Осталось {v} ГБ', '남은 {v}GB', 'Restante {v}GB', 'Còn lại {v}GB', 'المتبقي {v}GB'],
@@ -289,8 +290,12 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get buyTrafficSuccess => _tr('buyTrafficSuccess');
   String get buyFailed => _tr('buyFailed');
 
-  String buyTrafficConfirmText(String name) =>
-      _tr('buyTrafficConfirm').replaceAll('{name}', name);
+  String buyTrafficConfirmText(String name, String price) =>
+      _tr('buyTrafficConfirm')
+          .replaceAll('{name}', name)
+          .replaceAll('{price}', price);
+
+  String get trafficPackExpiryNote => _tr('trafficPackExpiryNote');
 
   String packRemainingText(String value) =>
       _tr('packRemaining').replaceAll('{v}', value);

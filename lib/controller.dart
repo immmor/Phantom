@@ -1233,7 +1233,7 @@ extension CommonControllerExt on AppController {
         synced != null ? synced.up + synced.down : cached.up + cached.down;
     final maxBytes = monthlyQuotaBytes.value +
         checkInBonusTraffic.value +
-        tempTrafficBytes.value;
+        extraTrafficBytes.value;
     if (usedBytes < maxBytes) return;
     _trafficLimitDisconnected = true;
     commonPrint.log(

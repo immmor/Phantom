@@ -41,40 +41,44 @@ Future<void> restoreCheckInBonus() async {
   checkInBonusTraffic.value = await preferences.getCheckInBonusTraffic() ?? 0;
 }
 
-class TrafficPackInfo {
+class _ExtraTrafficPack {
   final String id;
   final double gb;
   final double used;
+  final int days;
   final DateTime? expire;
 
-  const TrafficPackInfo({
+  const _ExtraTrafficPack({
     required this.id,
     required this.gb,
     required this.used,
-    this.expire,
+    required this.days,
+    required this.expire,
   });
 
-  double get remainGb => (gb - used).clamp(0, double.infinity);
-
-  String get expireShow {
-    final date = expire?.toLocal();
-    if (date == null) return '';
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${date.year}-${two(date.month)}-${two(date.day)}';
+  double get remainingGb {
+    final value = gb - used;
+    return value > 0 ? value : 0;
   }
 }
 
-/// 临时流量包明细（服务端按包记录）。
-final tempTrafficPacks = ValueNotifier<List<TrafficPackInfo>>([]);
+/// VIP 额外流量（字节），由 /api/vip-status 的逐包剩余量同步。
+final extraTrafficBytes = ValueNotifier<double>(0.0);
 
-/// 临时流量包剩余额度（字节），由 /api/traffic-status 同步。
-final tempTrafficBytes = ValueNotifier<double>(0.0);
+/// VIP 额外流量到期时间。
+final ValueNotifier<DateTime?> extraTrafficExpire = ValueNotifier<DateTime?>(null);
 
-/// 同步临时流量包的剩余额度；过期或无包时归零。
-Future<void> refreshTempTraffic() async {
+/// 已购 VIP 额外流量包，各自保留剩余量与到期时间。
+final ValueNotifier<List<_ExtraTrafficPack>> extraTrafficPacks =
+    ValueNotifier<List<_ExtraTrafficPack>>(const []);
+
+/// 同步 VIP 额外流量；无有效 VIP 或额度已过期时归零。
+Future<void> refreshExtraTraffic() async {
   final username = await preferences.getUsername();
   if (username == null) {
-    tempTrafficBytes.value = 0;
+    extraTrafficBytes.value = 0;
+    extraTrafficExpire.value = null;
+    extraTrafficPacks.value = const [];
     return;
   }
   try {
@@ -88,40 +92,47 @@ Future<void> refreshTempTraffic() async {
         },
       );
     final res = await dio.get(
-      'https://api.immmor.com/api/traffic-status',
+      'https://api.immmor.com/api/vip-status',
       queryParameters: {'username': username},
     );
     final data = res.data['data'];
-    final valid = data?['is_traffic_valid'] == true;
-    final quota = (data?['temp_traffic_quota'] as num?)?.toDouble() ?? 0;
-    final used = (data?['temp_traffic_used'] as num?)?.toDouble() ?? 0;
-    final remainGb = valid ? (quota - used).clamp(0, double.infinity) : 0.0;
-    final packs = <TrafficPackInfo>[];
-    for (final item in (data?['packs'] as List? ?? const [])) {
-      if (item is! Map) continue;
-      final expireStr = item['expire']?.toString();
-      packs.add(
-        TrafficPackInfo(
+    final valid = data?['is_vip_valid'] == true;
+    final now = DateTime.now();
+    final rawPacks = data?['bonus_packs'];
+    final packs = <_ExtraTrafficPack>[];
+    if (rawPacks is List) {
+      for (final item in rawPacks) {
+        if (item is! Map) continue;
+        final rawExpire = item['expire']?.toString();
+        final expire = rawExpire == null
+            ? null
+            : DateTime.tryParse('${rawExpire.replaceFirst(' ', 'T')}Z');
+        if (expire == null || !expire.isAfter(now)) continue;
+        final gb = (item['gb'] as num?)?.toDouble() ?? 0;
+        final used = (item['used'] as num?)?.toDouble() ?? 0;
+        if (gb - used <= 0) continue;
+        packs.add(_ExtraTrafficPack(
           id: item['id']?.toString() ?? '',
-          gb: (item['gb'] as num?)?.toDouble() ?? 0,
-          used: (item['used'] as num?)?.toDouble() ?? 0,
-          expire: expireStr == null
-              ? null
-              : DateTime.tryParse('${expireStr.replaceFirst(' ', 'T')}Z'),
-        ),
-      );
+          gb: gb,
+          used: used,
+          days: (item['days'] as num?)?.toInt() ?? 0,
+          expire: expire,
+        ));
+      }
     }
-    tempTrafficPacks.value = packs;
-    tempTrafficBytes.value = packs.isNotEmpty
-        ? packs.fold<double>(0, (sum, pack) => sum + pack.remainGb) *
-            1024 * 1024 * 1024
-        : remainGb * 1024 * 1024 * 1024;
+    final remainingGb =
+        packs.fold<double>(0, (sum, pack) => sum + pack.remainingGb);
+    final activePacks = valid ? packs : <_ExtraTrafficPack>[];
+    extraTrafficPacks.value = activePacks;
+    extraTrafficBytes.value = valid ? remainingGb * 1024 * 1024 * 1024 : 0;
+    extraTrafficExpire.value =
+        valid && activePacks.isNotEmpty ? activePacks.first.expire : null;
     debugPrint(
-      '[traffic] status code=${res.data['code']} valid=$valid '
-      'quota=$quota used=$used remain=${remainGb}GB packs=${packs.length}',
+      '[traffic] bonus code=${res.data['code']} valid=$valid '
+      'packs=${activePacks.length} remaining_gb=$remainingGb',
     );
   } catch (e) {
-    debugPrint('同步临时流量失败：$e');
+    debugPrint('同步 VIP 额外流量失败：$e');
   }
 }
 
@@ -248,15 +259,15 @@ class _ScrollableSheet extends StatelessWidget {
   }
 }
 
-/// 已购流量包列表，可折叠，折叠状态持久化到本地。
-class _PurchasedPacksSection extends StatefulWidget {
-  const _PurchasedPacksSection();
+/// 已购 VIP 额外流量，可折叠，折叠状态持久化到本地。
+class _ExtraTrafficSection extends StatefulWidget {
+  const _ExtraTrafficSection();
 
   @override
-  State<_PurchasedPacksSection> createState() => _PurchasedPacksSectionState();
+  State<_ExtraTrafficSection> createState() => _ExtraTrafficSectionState();
 }
 
-class _PurchasedPacksSectionState extends State<_PurchasedPacksSection> {
+class _ExtraTrafficSectionState extends State<_ExtraTrafficSection> {
   bool _collapsed = false;
 
   @override
@@ -276,15 +287,20 @@ class _PurchasedPacksSectionState extends State<_PurchasedPacksSection> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<List<TrafficPackInfo>>(
-      valueListenable: tempTrafficPacks,
+    return ValueListenableBuilder<List<_ExtraTrafficPack>>(
+      valueListenable: extraTrafficPacks,
       builder: (context, packs, _) {
+        if (packs.isEmpty) return const SizedBox.shrink();
+        String fmtGb(double value) => value == value.roundToDouble()
+            ? value.toStringAsFixed(0)
+            : value.toStringAsFixed(2);
+        String two(int value) => value.toString().padLeft(2, '0');
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: packs.isEmpty ? null : _toggle,
+              onTap: _toggle,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
@@ -298,42 +314,51 @@ class _PurchasedPacksSectionState extends State<_PurchasedPacksSection> {
                         ),
                       ),
                     ),
-                    if (packs.isNotEmpty)
-                      Icon(
-                        _collapsed
-                            ? Icons.keyboard_arrow_down
-                            : Icons.keyboard_arrow_up,
-                        size: 18,
-                        color: context.colorScheme.onSurfaceVariant,
-                      ),
+                    Icon(
+                      _collapsed
+                          ? Icons.keyboard_arrow_down
+                          : Icons.keyboard_arrow_up,
+                      size: 18,
+                      color: context.colorScheme.onSurfaceVariant,
+                    ),
                   ],
                 ),
               ),
             ),
             if (!_collapsed)
-              ...packs.map(
-                (pack) => Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.inventory_2_outlined, size: 16),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '${pack.gb}GB · '
-                          '${appLocalizations.packRemainingText(pack.remainGb.toStringAsFixed(0))}',
-                          style: const TextStyle(fontSize: 12),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ...packs.map((pack) {
+                      final date = pack.expire?.toLocal();
+                      final expireText = date == null
+                          ? ''
+                          : '${date.year}-${two(date.month)}-${two(date.day)}';
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${fmtGb(pack.remainingGb)}GB / ${pack.days}天',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                            if (expireText.isNotEmpty)
+                              Text(
+                                appLocalizations.packExpiresOnText(expireText),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: context.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                      Text(
-                        appLocalizations.packExpiresOnText(pack.expireShow),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                      );
+                    }),
+                  ],
                 ),
               ),
           ],
@@ -357,8 +382,8 @@ final phantomHomeProvider = FutureProvider<PhantomUserInfo?>((ref) async {
 
   final startDate = await syncVipStartDate(expireDate);
 
-  // 临时流量包在后台刷新，不阻塞用户信息展示
-  unawaited(refreshTempTraffic());
+  // VIP 额外流量在后台刷新，不阻塞用户信息展示
+  unawaited(refreshExtraTraffic());
 
   return PhantomUserInfo(
     username: username,
@@ -493,14 +518,19 @@ Future<String?> renewVip(int duration) async {
   }
 }
 
-/// 购买临时流量包：扣余额、叠加额度，成功后同步余额与剩余流量。
-Future<String?> buyTempTraffic({
+/// 增加 VIP 额外流量：扣余额、写入独立流量包，成功后同步余额与额度。
+Future<String?> buyAddTraffic({
   required double gb,
   required int days,
   required double price,
 }) async {
   final username = await preferences.getUsername();
   if (username == null) return appLocalizations.userNotLoggedIn;
+  final expireDate = DateTime.tryParse(await preferences.getVExpireDate() ?? '');
+  final duration = expireDate != null &&
+          expireDate.difference(DateTime.now()).inDays > 180
+      ? 365
+      : 30;
   try {
     final dio = Dio()
       ..httpClientAdapter = IOHttpClientAdapter(
@@ -513,36 +543,37 @@ Future<String?> buyTempTraffic({
       );
     final pToken = await preferences.getPToken();
     debugPrint(
-      '[traffic] buy temp: username=$username gb=$gb days=$days '
-      'price=$price hasToken=${pToken != null}',
+      '[traffic] buy add: username=$username gb=$gb days=$days '
+      'price=$price duration=$duration hasToken=${pToken != null}',
     );
     final res = await dio.put(
-      'https://api.immmor.com/api/buy-temp-traffic',
+      'https://api.immmor.com/api/add-traffic',
       data: {
         'username': username,
         'gb': gb,
         'days': days,
         'price': price,
+        'duration': duration,
         if (pToken != null) 'p_token': pToken,
       },
     );
-    debugPrint('[traffic] buy temp resp: ${res.data}');
+    debugPrint('[traffic] buy add resp: ${res.data}');
     if (res.data['code'] == 200) {
       await preferences.setBalance(
         (res.data['data']?['balance'] as num?)?.toDouble(),
       );
-      await refreshTempTraffic();
+      await refreshExtraTraffic();
       return null;
     }
     return res.data['msg'] ?? appLocalizations.buyFailed;
   } on DioException catch (e) {
     debugPrint(
-      '[traffic] buy temp DioException: ${e.type} ${e.message} '
+      '[traffic] buy add DioException: ${e.type} ${e.message} '
       'status=${e.response?.statusCode} data=${e.response?.data}',
     );
     return _renewErrorMessage(e) ?? appLocalizations.networkError;
   } catch (e) {
-    debugPrint('[traffic] buy temp error: $e');
+    debugPrint('[traffic] buy add error: $e');
     return appLocalizations.networkError;
   }
 }
@@ -1288,7 +1319,7 @@ class UserCardWidget extends ConsumerWidget {
       animation: Listenable.merge([
         monthlyQuotaBytes,
         syncedTraffic,
-        tempTrafficBytes,
+        extraTrafficBytes,
       ]),
       builder: (context, child) => Consumer(
         builder: (context, ref, child) {
@@ -1301,7 +1332,7 @@ class UserCardWidget extends ConsumerWidget {
           final usedBytes = up + down;
           final maxBytes = monthlyQuotaBytes.value +
               checkInBonusTraffic.value +
-              tempTrafficBytes.value; // 总配额 = 月配额 + 签到奖励 + 临时流量包
+              extraTrafficBytes.value; // 总配额 = 月配额 + 签到奖励 + VIP 额外流量
           final progress =
               maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
           return Row(
@@ -1440,7 +1471,7 @@ class UserCardWidget extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: Text(appLocalizations.trafficPack),
         content: Text(
-          '${appLocalizations.buyTrafficConfirmText(name)}\n¥${pack.price.toStringAsFixed(0)}',
+          '${appLocalizations.buyTrafficConfirmText(name, pack.price.toStringAsFixed(0))}\n${appLocalizations.trafficPackExpiryNote}',
         ),
         actions: [
           TextButton(
@@ -1457,16 +1488,17 @@ class UserCardWidget extends ConsumerWidget {
     if (confirm != true || !context.mounted) return;
     debugPrint('[traffic] confirm pack: ${pack.gb}GB ${pack.days}d ¥${pack.price}');
     final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    final msg = await buyTempTraffic(
+    final msg = await buyAddTraffic(
       gb: pack.gb.toDouble(),
       days: pack.days,
       price: pack.price,
     );
     debugPrint('[traffic] buy result: ${msg ?? 'success'}');
     container.invalidate(phantomHomeProvider);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    if (!messenger.mounted) return;
+    messenger.showSnackBar(
       SnackBar(
         content: Text(msg ?? appLocalizations.buyTrafficSuccess),
       ),
@@ -1580,16 +1612,20 @@ class UserCardWidget extends ConsumerWidget {
                     const SizedBox(height: 16),
                     const Divider(height: 1),
                     const SizedBox(height: 12),
-                    const _PurchasedPacksSection(),
+                    const _ExtraTrafficSection(),
                     const SizedBox(height: 8),
-                    GridView.count(
-                      crossAxisCount: 3,
+                    GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 0.95,
-                      children: _trafficPackOptions.map((pack) {
+                      itemCount: _trafficPackOptions.length,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        mainAxisExtent: 84,
+                      ),
+                      itemBuilder: (context, index) {
+                        final pack = _trafficPackOptions[index];
                         final primary = context.colorScheme.primary;
                         return InkWell(
                           onTap: () => _buyTrafficPack(context, pack),
@@ -1640,7 +1676,7 @@ class UserCardWidget extends ConsumerWidget {
                             ),
                           ),
                         );
-                      }).toList(),
+                      },
                     ),
                     ],
                   ),

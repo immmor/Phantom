@@ -622,6 +622,42 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
   }
 }
 
+class _NudgePulse {
+  const _NudgePulse({
+    required this.start,
+    required this.end,
+    required this.tilt,
+    required this.lift,
+    required this.scale,
+  });
+
+  final double start;
+  final double end;
+  final double tilt;
+  final double lift;
+  final double scale;
+}
+
+const _connectedNudgeVariants = <List<_NudgePulse>>[
+  [
+    _NudgePulse(start: 0, end: 0.09, tilt: 0.035, lift: 2, scale: 0.012),
+    _NudgePulse(start: 0.14, end: 0.25, tilt: -0.022, lift: 1, scale: 0.007),
+  ],
+  [
+    _NudgePulse(start: 0, end: 0.07, tilt: -0.026, lift: 1, scale: 0.006),
+    _NudgePulse(start: 0.12, end: 0.20, tilt: 0.030, lift: 2, scale: 0.010),
+  ],
+  [
+    _NudgePulse(start: 0, end: 0.16, tilt: 0.018, lift: 1.5, scale: 0.018),
+    _NudgePulse(start: 0.22, end: 0.30, tilt: -0.012, lift: 0.8, scale: 0.006),
+  ],
+  [
+    _NudgePulse(start: 0, end: 0.06, tilt: 0.022, lift: 1, scale: 0.006),
+    _NudgePulse(start: 0.10, end: 0.16, tilt: 0.018, lift: 1.5, scale: 0.008),
+    _NudgePulse(start: 0.24, end: 0.31, tilt: -0.014, lift: 0.6, scale: 0.005),
+  ],
+];
+
 class _ConnectionControl extends ConsumerStatefulWidget {
   final Color accent;
   final VoidCallback onTap;
@@ -649,20 +685,47 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
     vsync: this,
     duration: const Duration(milliseconds: 1200),
   );
+  late final AnimationController _connectedNudgeController = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  );
+  final _nudgeRandom = math.Random();
+  List<_NudgePulse> _nudgePulses = _connectedNudgeVariants.first;
+  double _nudgeStrength = 1;
+  int _nudgeVariant = 0;
+  double _lastNudgeValue = 0;
 
   @override
   void initState() {
     super.initState();
     networkOffline.addListener(_handleNetworkOfflineChanged);
+    _connectedNudgeController.addListener(_handleConnectedNudgeTick);
   }
 
   void _handleNetworkOfflineChanged() => setState(() {});
 
+  void _randomizeConnectedNudge() {
+    final next = _nudgeRandom.nextInt(_connectedNudgeVariants.length - 1);
+    _nudgeVariant = next >= _nudgeVariant ? next + 1 : next;
+    _nudgePulses = _connectedNudgeVariants[_nudgeVariant];
+    _nudgeStrength = 0.85 + _nudgeRandom.nextDouble() * 0.3;
+  }
+
+  void _handleConnectedNudgeTick() {
+    final value = _connectedNudgeController.value;
+    if (value < _lastNudgeValue) {
+      _randomizeConnectedNudge();
+    }
+    _lastNudgeValue = value;
+  }
+
   @override
   void dispose() {
     networkOffline.removeListener(_handleNetworkOfflineChanged);
+    _connectedNudgeController.removeListener(_handleConnectedNudgeTick);
     _offlineNodController.dispose();
     _offlineGlowController.dispose();
+    _connectedNudgeController.dispose();
     _rippleController.dispose();
     super.dispose();
   }
@@ -754,6 +817,50 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
     );
   }
 
+  double _pulse(double t, double start, double end, double amplitude) {
+    if (t < start || t > end) return 0;
+    return amplitude * math.sin((t - start) / (end - start) * math.pi);
+  }
+
+  Widget _buildConnectedNudge(Widget child) {
+    return AnimatedBuilder(
+      animation: _connectedNudgeController,
+      builder: (_, child) {
+        final t = _connectedNudgeController.value;
+        final tilt = _nudgePulses.fold<double>(
+              0,
+              (sum, pulse) =>
+                  sum + _pulse(t, pulse.start, pulse.end, pulse.tilt),
+            ) *
+            _nudgeStrength;
+        final lift = _nudgePulses.fold<double>(
+              0,
+              (sum, pulse) =>
+                  sum + _pulse(t, pulse.start, pulse.end, pulse.lift),
+            ) *
+            _nudgeStrength;
+        final scale = 1 +
+            _nudgePulses.fold<double>(
+              0,
+              (sum, pulse) =>
+                  sum + _pulse(t, pulse.start, pulse.end, pulse.scale),
+            ) *
+                _nudgeStrength;
+        return Transform.translate(
+          offset: Offset(0, -lift),
+          child: Transform.rotate(
+            angle: tilt,
+            child: Transform.scale(
+              scale: scale,
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(isStartProvider, (_, __) => _playRipple());
@@ -762,7 +869,22 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
     final coreStatus = ref.watch(coreStatusProvider);
     final isConnecting = coreStatus == CoreStatus.connecting;
     final isOffline = isStart && networkOffline.value;
+    final isConnected = isStart && !isConnecting && !isOffline;
     final accent = widget.accent;
+
+    if (isConnected) {
+      if (!_connectedNudgeController.isAnimating) {
+        _randomizeConnectedNudge();
+        _lastNudgeValue = 0;
+        _connectedNudgeController.value = 0;
+        _connectedNudgeController.repeat();
+      }
+    } else if (_connectedNudgeController.isAnimating ||
+        _connectedNudgeController.value != 0) {
+      _connectedNudgeController.stop();
+      _lastNudgeValue = 0;
+      _connectedNudgeController.value = 0;
+    }
 
     if (isOffline) {
       if (!_offlineNodController.isAnimating) {
@@ -868,17 +990,19 @@ class _ConnectionControlState extends ConsumerState<_ConnectionControl>
                             ),
                           )
                         : isStart
-                        ? SvgPicture.asset(
-                            key: const ValueKey('connected'),
-                            'assets/images/phantom_mono.svg',
-                            width: 108,
-                            height: 108,
-                            colorFilter: isOffline
-                                ? ColorFilter.mode(
-                                    Color(offlinePrimaryColor),
-                                    BlendMode.srcIn,
-                                  )
-                                : null,
+                        ? _buildConnectedNudge(
+                            SvgPicture.asset(
+                              key: const ValueKey('connected'),
+                              'assets/images/phantom_mono.svg',
+                              width: 108,
+                              height: 108,
+                              colorFilter: isOffline
+                                  ? ColorFilter.mode(
+                                      Color(offlinePrimaryColor),
+                                      BlendMode.srcIn,
+                                    )
+                                  : null,
+                            ),
                           )
                         : SvgPicture.asset(
                             key: const ValueKey('idle'),
