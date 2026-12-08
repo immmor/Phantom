@@ -41,12 +41,16 @@ const _extra = <String, List<String>>{
   'activateSuccess': ['开通成功', 'Activated', '有効化しました', 'Активировано', '활성화 완료', 'Activado', 'Đã kích hoạt', 'تم التفعيل'],
   'normal': ['普通', 'Standard', '一般', 'Обычный', '일반', 'Estándar', 'Thường', 'عادي'],
   'checkIn': ['签到', 'Check in', 'チェックイン', 'Отметиться', '체크인', 'Check-in', 'Điểm danh', 'تسجيل الحضور'],
+  'checkingIn': ['签到中...', 'Checking in...', 'チェックイン中...', 'Отметка...', '체크인 중...', 'Registrando...', 'Đang điểm danh...', 'جارٍ تسجيل الحضور...'],
   'checkedIn': ['已签到', 'Checked in', 'チェックイン済み', 'Отмечено', '체크인 완료', 'Ya registrado', 'Đã điểm danh', 'تم تسجيل الحضور'],
   'checkInLaterFailed': ['签到失败，请稍后重试', 'Check-in failed, please try again later', 'チェックインに失敗しました。しばらくしてから再試行してください', 'Не удалось отметиться, попробуйте позже', '체크인 실패, 나중에 다시 시도하세요', 'Error en el check-in, inténtalo más tarde', 'Điểm danh thất bại, vui lòng thử lại sau', 'فشل تسجيل الحضور، يُرجى المحاولة لاحقًا'],
   'checkInSuccess': ['签到成功，免费节点已更新', 'Check-in successful, free nodes updated', 'チェックイン成功、無料ノードを更新しました', 'Отметка выполнена, бесплатные узлы обновлены', '체크인 완료, 무료 노드가 업데이트되었습니다', 'Check-in correcto, nodos gratuitos actualizados', 'Điểm danh thành công, các nút miễn phí đã được cập nhật', 'تم تسجيل الحضور، تم تحديث العقد المجانية'],
   'checkInNetworkFailed': ['签到失败，请检查网络后重试', 'Check-in failed, check your network and try again', 'チェックインに失敗しました。ネットワークを確認して再試行してください', 'Не удалось отметиться, проверьте сеть и попробуйте снова', '체크인 실패, 네트워크를 확인하고 다시 시도하세요', 'Error en el check-in, revisa tu red e inténtalo de nuevo', 'Điểm danh thất bại, hãy kiểm tra mạng và thử lại', 'فشل تسجيل الحضور، تحقق من الشبكة وأعد المحاولة'],
   'free': ['免费', 'Free', '無料', 'Бесплатно', '무료', 'Gratis', 'Miễn phí', 'مجاني'],
   'messageNotice': ['消息通知', 'Notifications', 'お知らせ', 'Уведомления', '알림', 'Notificaciones', 'Thông báo', 'الإشعارات'],
+  'refreshMessages': ['刷新通知', 'Refresh notifications', 'お知らせを更新', 'Обновить уведомления', '알림 새로고침', 'Actualizar notificaciones', 'Làm mới thông báo', 'تحديث الإشعارات'],
+  'markAllRead': ['全部已读', 'Mark all read', 'すべて既読', 'Отметить все прочитанными', '모두 읽음', 'Marcar todo como leído', 'Đánh dấu tất cả đã đọc', 'تعليم الكل كمقروء'],
+  'markReadFailed': ['标记已读失败，请重试', 'Failed to mark as read, please retry', '既読に失敗しました。再試行してください', 'Не удалось отметить как прочитанное, попробуйте снова', '읽음 처리 실패, 다시 시도하세요', 'No se pudo marcar como leído, inténtalo de nuevo', 'Không thể đánh dấu đã đọc, hãy thử lại', 'فشل التعليم كمقروء، يُرجى المحاولة مرة أخرى'],
   'noMessages': ['暂无消息', 'No messages', 'お知らせはありません', 'Нет сообщений', '알림이 없습니다', 'No hay mensajes', 'Không có thông báo', 'لا توجد رسائل'],
   'loadFailed': ['加载失败：', 'Load failed: ', '読み込みに失敗：', 'Ошибка загрузки: ', '불러오기 실패: ', 'Error al cargar: ', 'Tải thất bại: ', 'فشل التحميل: '],
   'traffic': ['流量', 'Traffic', 'トラフィック', 'Трафик', '트래픽', 'Tráfico', 'Lưu lượng', 'البيانات'],
@@ -243,12 +247,16 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get activateSuccess => _tr('activateSuccess');
   String get normal => _tr('normal');
   String get checkIn => _tr('checkIn');
+  String get checkingIn => _tr('checkingIn');
   String get checkedIn => _tr('checkedIn');
   String get checkInLaterFailed => _tr('checkInLaterFailed');
   String get checkInSuccess => _tr('checkInSuccess');
   String get checkInNetworkFailed => _tr('checkInNetworkFailed');
   String get free => _tr('free');
   String get messageNotice => _tr('messageNotice');
+  String get refreshMessages => _tr('refreshMessages');
+  String get markAllRead => _tr('markAllRead');
+  String get markReadFailed => _tr('markReadFailed');
   String get noMessages => _tr('noMessages');
   String get loadFailed => _tr('loadFailed');
   String get traffic => _tr('traffic');

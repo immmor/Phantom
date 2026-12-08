@@ -423,6 +423,39 @@ final userMessagesProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
   }
 });
 
+bool _isMessageRead(dynamic isRead) => isRead == true || isRead == 1 || isRead == '1';
+
+/// 标记消息已读：传 messageId 只标记单条，否则标记该用户全部未读。
+Future<bool> markUserMessagesRead(WidgetRef ref, {Object? messageId}) async {
+  final username = await preferences.getUsername();
+  if (username == null) return false;
+
+  try {
+    final dio = Dio()
+      ..httpClientAdapter = IOHttpClientAdapter(
+        createHttpClient: () {
+          final client = HttpClient();
+          client.findProxy = (uri) => 'DIRECT';
+          client.badCertificateCallback = (_, host, cert) => true;
+          return client;
+        },
+      );
+    final res = await dio.post(
+      'https://api.immmor.com/api/messages/read',
+      data: {
+        'username': username,
+        if (messageId != null) 'messageId': messageId,
+      },
+    );
+    if (res.data['code'] != 200) return false;
+    ref.invalidate(userMessagesProvider);
+    return true;
+  } catch (e) {
+    debugPrint('标记消息已读失败：$e');
+    return false;
+  }
+}
+
 final lastCheckInDateProvider = FutureProvider<DateTime?>((ref) async {
   return await preferences.getLastCheckInDate();
 });
@@ -819,8 +852,76 @@ void showVipPurchaseSheet(BuildContext context, WidgetRef ref) {
   UserCardWidget._showVipBottomSheet(context, ref, userInfo);
 }
 
+class _RefreshMessagesButton extends ConsumerStatefulWidget {
+  const _RefreshMessagesButton();
+
+  @override
+  ConsumerState<_RefreshMessagesButton> createState() =>
+      _RefreshMessagesButtonState();
+}
+
+class _RefreshMessagesButtonState extends ConsumerState<_RefreshMessagesButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
+  bool _refreshing = false;
+  bool _requestDone = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _spin() async {
+    do {
+      try {
+        await _controller.forward(from: 0);
+      } catch (_) {
+        return;
+      }
+    } while (!_requestDone && mounted);
+  }
+
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() {
+      _refreshing = true;
+      _requestDone = false;
+    });
+    final spin = _spin();
+    try {
+      await ref.refresh(userMessagesProvider);
+    } finally {
+      if (mounted) {
+        _requestDone = true;
+        await spin;
+        if (!mounted) return;
+        _controller.reset();
+        setState(() => _refreshing = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: appLocalizations.refreshMessages,
+      onPressed: _refreshing ? null : _refresh,
+      icon: RotationTransition(
+        turns: _controller,
+        child: const Icon(Icons.refresh),
+      ),
+    );
+  }
+}
+
 class UserCardWidget extends ConsumerWidget {
   const UserCardWidget({super.key});
+
+  static final ValueNotifier<bool> _checkInLoading = ValueNotifier(false);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1030,48 +1131,67 @@ class UserCardWidget extends ConsumerWidget {
   }
 
   static Widget _buildCheckInButton(BuildContext context, WidgetRef ref, bool isTodayChecked) {
-    return TapScale(
-      // 始终允许点击：本地日期可能被旧版本写入但服务端并未签到，
-      // 让服务端判定是否重复，同时可顺带刷新已过期的免费节点。
-      onTap: () => _handleCheckIn(context, ref),
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: isTodayChecked ? Colors.grey : Colors.orange,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isTodayChecked ? Icons.check_circle : Icons.calendar_today,
-              color: Colors.white,
-              size: 16,
+    return ValueListenableBuilder<bool>(
+      valueListenable: _checkInLoading,
+      builder: (_, loading, __) {
+        // 始终允许点击：本地日期可能被旧版本写入但服务端并未签到，
+        // 让服务端判定是否重复，同时可顺带刷新已过期的免费节点。
+        return TapScale(
+          onTap: loading ? null : () => _handleCheckIn(context, ref),
+          child: Container(
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: isTodayChecked ? Colors.grey : Colors.orange,
+              borderRadius: BorderRadius.circular(20),
             ),
-            const SizedBox(width: 4),
-            Text(
-              isTodayChecked
-                  ? appLocalizations.checkedIn
-                  : appLocalizations.checkIn,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (loading)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                else
+                  Icon(
+                    isTodayChecked ? Icons.check_circle : Icons.calendar_today,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                const SizedBox(width: 4),
+                Text(
+                  loading
+                      ? appLocalizations.checkingIn
+                      : isTodayChecked
+                          ? appLocalizations.checkedIn
+                          : appLocalizations.checkIn,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
   static Future<void> _handleCheckIn(BuildContext context, WidgetRef ref) async {
-    final username = await preferences.getUsername();
-    if (username == null || username.isEmpty) return;
-
+    if (_checkInLoading.value) return;
+    _checkInLoading.value = true;
     final messenger = ScaffoldMessenger.of(context);
     try {
+      final username = await preferences.getUsername();
+      if (username == null || username.isEmpty) return;
+
       final dio = Dio()
         ..httpClientAdapter = IOHttpClientAdapter(
           createHttpClient: () {
@@ -1128,6 +1248,8 @@ class UserCardWidget extends ConsumerWidget {
       messenger.showSnackBar(
         SnackBar(content: Text(appLocalizations.checkInNetworkFailed)),
       );
+    } finally {
+      _checkInLoading.value = false;
     }
   }
 
@@ -1178,54 +1300,41 @@ class UserCardWidget extends ConsumerWidget {
   }
 
   static Widget _buildMessageButton(BuildContext context, WidgetRef ref) {
-    final messagesAsync = ref.watch(userMessagesProvider);
-    
-    return messagesAsync.when(
-      data: (messagesData) {
-        final unreadCount = messagesData?['unreadCount'] ?? 0;
-        final hasUnread = unreadCount > 0;
-        
-        return TapScale(
-          onTap: () async {
-            // 点击时刷新消息数据
-            await ref.refresh(userMessagesProvider);
-            if (context.mounted) {
-              _showMessagesBottomSheet(context, ref);
-            }
-          },
-          child: Container(
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: hasUnread ? Colors.orange : Colors.blue,
-              borderRadius: BorderRadius.circular(20),
+    final unreadCount =
+        ref.watch(userMessagesProvider).value?['unreadCount'] ?? 0;
+    final hasUnread = unreadCount > 0;
+
+    return TapScale(
+      onTap: () => _showMessagesBottomSheet(context, ref),
+      child: Container(
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: hasUnread ? Colors.orange : Colors.blue,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.message_outlined,
+              color: Colors.white,
+              size: 16,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.message_outlined,
+            if (hasUnread) ...[
+              const SizedBox(width: 4),
+              Text(
+                '$unreadCount',
+                style: const TextStyle(
                   color: Colors.white,
-                  size: 16,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
                 ),
-                if (hasUnread) ...[
-                  const SizedBox(width: 4),
-                  Text(
-                    '$unreadCount',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -1235,79 +1344,114 @@ class UserCardWidget extends ConsumerWidget {
       builder: (context) => Consumer(
         builder: (context, ref, _) {
           final messagesAsync = ref.watch(userMessagesProvider);
-          return messagesAsync.when(
-            data: (messagesData) {
-              final messages = messagesData?['messages'] as List<dynamic>? ?? [];
-              return Container(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+          if (messagesAsync.isLoading && messagesAsync.value == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (messagesAsync.hasError && messagesAsync.value == null) {
+            return Center(
+              child: Text(
+                '${appLocalizations.loadFailed}${messagesAsync.error}',
+              ),
+            );
+          }
+          final messages = messagesAsync.value?['messages'] as List<dynamic>? ?? [];
+
+          Future<void> markRead({Object? messageId}) async {
+            final success = await markUserMessagesRead(ref, messageId: messageId);
+            if (!success && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(appLocalizations.markReadFailed)),
+              );
+            }
+          }
+
+          return Container(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[300],
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.message, color: Colors.blue, size: 24),
-                        const SizedBox(width: 8),
-                        Text(
+                    const _RefreshMessagesButton(),
+                    Expanded(
+                      child: Center(
+                        child: Text(
                           appLocalizations.messageNotice,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    if (messages.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(appLocalizations.noMessages),
-                      )
-                    else
-                      Flexible(
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: messages.length,
-                          separatorBuilder: (_, __) => const Divider(),
-                          itemBuilder: (_, index) {
-                            final msg = messages[index];
-                            final content = msg['content'] as String? ?? '';
-                            final createdAt = msg['created_at'] as String? ?? '';
-                            
-                            // 转换为北京时间 (UTC+8)
-                            String displayTime = createdAt;
-                            if (createdAt.isNotEmpty) {
-                              try {
-                                final utcTime = DateTime.parse(createdAt);
-                                final beijingTime = utcTime.add(const Duration(hours: 8));
-                                displayTime = beijingTime.toString().substring(0, 19);
-                              } catch (e) {
-                                // 解析失败时显示原始时间
-                              }
-                            }
-                            
-                            return ListTile(
-                              title: Text(content),
-                              subtitle: Text(displayTime),
-                            );
-                          },
-                        ),
                       ),
+                    ),
+                    IconButton(
+                      tooltip: appLocalizations.markAllRead,
+                      icon: const Icon(Icons.done_all),
+                      onPressed: () => markRead(),
+                    ),
                   ],
                 ),
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, s) => Center(child: Text('${appLocalizations.loadFailed}$e')),
+                const SizedBox(height: 16),
+                if (messages.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(appLocalizations.noMessages),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: messages.length,
+                      separatorBuilder: (_, __) => const Divider(),
+                      itemBuilder: (_, index) {
+                        final msg = messages[index];
+                        final content = msg['content'] as String? ?? '';
+                        final createdAt = msg['created_at'] as String? ?? '';
+                        final unread = !_isMessageRead(msg['is_read']);
+
+                        // 转换为北京时间 (UTC+8)
+                        String displayTime = createdAt;
+                        if (createdAt.isNotEmpty) {
+                          try {
+                            final utcTime = DateTime.parse(createdAt);
+                            final beijingTime = utcTime.add(const Duration(hours: 8));
+                            displayTime = beijingTime.toString().substring(0, 19);
+                          } catch (e) {
+                            // 解析失败时显示原始时间
+                          }
+                        }
+
+                        return ListTile(
+                          title: Text(content),
+                          subtitle: Text(displayTime),
+                          trailing: unread
+                              ? Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.red,
+                                    shape: BoxShape.circle,
+                                  ),
+                                )
+                              : null,
+                          onTap: unread
+                              ? () => markRead(messageId: msg['id'])
+                              : null,
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
@@ -1519,7 +1663,7 @@ class UserCardWidget extends ConsumerWidget {
               final info = updatedUserInfo ?? userInfo;
               return SafeArea(
                 child: _ScrollableSheet(
-                  maxHeight: MediaQuery.sizeOf(context).height * 2 / 3,
+                  maxHeight: MediaQuery.sizeOf(context).height / 2,
                   child: Container(
                     key: ValueKey(info.isVip),
                     padding: const EdgeInsets.all(24),
