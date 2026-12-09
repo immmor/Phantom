@@ -151,7 +151,7 @@ class Request {
           'username': username,
           'p_token': pToken,
           'v_token': vToken,
-          'device_id': await preferences.getDeviceId(),
+          'device_id': await preferences.getReportDeviceId(username),
           'device_name': await _currentDeviceName(),
           'up_total': up,
           'down_total': down,
@@ -221,7 +221,9 @@ class Request {
     required int maxDevices,
   }) async {
     if (username == null || username.isEmpty) return false;
-    final deviceId = await preferences.getDeviceId();
+    // 登录校验发生在写入本地 username 之前，必须用待登录账号构造组合 ID，
+    // 否则会拿旧账号的 ID 去比对新账号的设备列表。
+    final deviceId = await preferences.getReportDeviceId(username);
     final devices = await getTrafficDevices(
       username: username,
       pToken: pToken,

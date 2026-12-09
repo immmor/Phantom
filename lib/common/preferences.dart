@@ -194,6 +194,17 @@ class Preferences {
     return id;
   }
 
+  /// 上报专用设备 ID：物理设备 ID + 用户名。
+  /// 服务端按 device_id 做唯一键，不带账号区分会导致同设备换账号时
+  /// 记录里的 username 被覆盖，多账号共用一条流量记录。
+  /// [username] 用于登录时还没写入本地的场合，缺省取当前登录账号。
+  Future<String> getReportDeviceId([String? username]) async {
+    final deviceId = await getDeviceId();
+    final name = username ?? await getUsername();
+    if (name == null || name.isEmpty) return deviceId;
+    return '$deviceId@$name';
+  }
+
   Future<String?> getUsername() async {
     final preferences = await sharedPreferencesCompleter.future;
     return preferences?.getString(_usernameKey);

@@ -1306,32 +1306,47 @@ class UserCardWidget extends ConsumerWidget {
 
     return TapScale(
       onTap: () => _showMessagesBottomSheet(context, ref),
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: hasUnread ? Colors.orange : Colors.blue,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+      child: Tooltip(
+        message: appLocalizations.messageNotice,
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            const Icon(
-              Icons.message_outlined,
-              color: Colors.white,
-              size: 16,
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: hasUnread ? Colors.orange : Colors.blue,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.message_outlined,
+                color: Colors.white,
+                size: 16,
+              ),
             ),
-            if (hasUnread) ...[
-              const SizedBox(width: 4),
-              Text(
-                '$unreadCount',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+            if (hasUnread)
+              Positioned(
+                right: -4,
+                top: -4,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.red,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    '$unreadCount',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      height: 1.4,
+                    ),
+                  ),
                 ),
               ),
-            ],
           ],
         ),
       ),
