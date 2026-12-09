@@ -97,9 +97,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
         await preferences.setVToken(vToken);
         await preferences.setPToken(pToken);
         await preferences.setVExpireDate(vExpireDate);
-        await syncVipStartDate(
-          vExpireDate == null ? null : DateTime.tryParse(vExpireDate),
-        );
+        await syncVipStartDate(parseServerDate(vExpireDate));
         await preferences.setBalance(balance);
         await preferences.setPricePlan(
           (payload['p'] as Map<String, dynamic>?)?.cast<String, dynamic>(),
@@ -143,7 +141,7 @@ class _LoginDialogState extends ConsumerState<LoginDialog> {
     final isVip = vToken != null &&
         vToken.isNotEmpty &&
         vExpireDate != null &&
-        DateTime.tryParse(vExpireDate)?.isAfter(DateTime.now()) == true;
+        parseServerDate(vExpireDate)?.isAfter(DateTime.now()) == true;
 
     // 免费节点：所有用户都保存
     final freeProfile = await _addProfile(

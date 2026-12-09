@@ -480,5 +480,7 @@
   "restoreOnlyConfig": "Restore configuration files only",
   "restoreAllData": "Restore all data",
   "addProfile": "Add Profile",
-  "delayTest": "Speed Test"
+  "delayTest": "Speed Test",
+  "vipExpiredAutoDisconnect": "VIP expired, connection closed automatically",
+  "trafficLimitAutoDisconnect": "Traffic limit reached, connection closed automatically"
 }

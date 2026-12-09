@@ -481,5 +481,7 @@
   "restoreOnlyConfig": "設定ファイルのみを復元する",
   "restoreAllData": "すべてのデータを復元する",
   "addProfile": "プロファイルを追加",
-  "delayTest": "速度テスト"
+  "delayTest": "速度テスト",
+  "vipExpiredAutoDisconnect": "VIP の有効期限が切れました。自動的に切断されました",
+  "trafficLimitAutoDisconnect": "通信量の上限に達しました。自動的に切断されました"
 }

@@ -3763,6 +3763,16 @@ class AppLocalizations {
   String get delayTest {
     return Intl.message('Delay Test', name: 'delayTest', desc: '', args: []);
   }
+
+  /// `VIP expired, connection closed automatically`
+  String get vipExpiredAutoDisconnect {
+    return Intl.message('VIP expired, connection closed automatically', name: 'vipExpiredAutoDisconnect', desc: '', args: []);
+  }
+
+  /// `Traffic limit reached, connection closed automatically`
+  String get trafficLimitAutoDisconnect {
+    return Intl.message('Traffic limit reached, connection closed automatically', name: 'trafficLimitAutoDisconnect', desc: '', args: []);
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

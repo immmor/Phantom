@@ -647,12 +647,12 @@ function verifySign(method, target, bodyStr, ts, nc, fp) {
 // 优先匹配 platform-arch，找不到时回退到 platform
 // iOS 暂无安装包，不放进下载表
 const R2_DOWNLOAD_BASE = 'https://download.funbua.uk/latest';
-const APP_UPDATE_VERSION = '1.2.3';
+const APP_UPDATE_VERSION = '1.2.5';
 const APP_UPDATE = {
   version: APP_UPDATE_VERSION,
   // 强制更新：设置版本号后，本地版本与之不一致时必须更新，弹窗不可关闭；留空表示不强制
   // 例：forceUpdateVersion: '1.2.2' 表示低于/不等于 1.2.2 的用户必须更新
-  forceUpdateVersion: '1.2.3',
+  forceUpdateVersion: '1.2.5',
   downloads: {
     // Android
     'android-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-arm64.apk`,
@@ -2851,6 +2851,28 @@ export default {
           let daysRemaining = isVipValid ? Math.max(0, Math.ceil((expireDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))) : 0;
 
           const nowStr = now.toISOString().slice(0, 19).replace('T', ' ');
+
+          // VIP 在本配额周期内到期时一次性清零用量并开启新周期：
+          // 用 quota_reset_date 推到下一周期作为「已重置」标记，避免每次查询都清零。
+          let trafficReset = false;
+          if (!isVipValid && expireDate && user.quota_reset_date) {
+            const cycleStart = new Date(user.quota_reset_date.replace(' ', 'T') + 'Z');
+            cycleStart.setUTCMonth(cycleStart.getUTCMonth() - 1);
+            if (expireDate > cycleStart && expireDate <= now) {
+              const nextReset = new Date(now);
+              nextReset.setUTCMonth(nextReset.getUTCMonth() + 1);
+              const nextResetStr = nextReset.toISOString().slice(0, 19).replace('T', ' ');
+              await DB.batch([
+                DB.prepare('UPDATE user SET used_quota = 0, quota_reset_date = ? WHERE username = ?').bind(nextResetStr, username),
+                DB.prepare('UPDATE traffic_packs SET used = 0 WHERE username = ?').bind(username),
+                DB.prepare('UPDATE traffic_devices SET up_total = 0, down_total = 0 WHERE username = ?').bind(username),
+              ]);
+              user.used_quota = 0;
+              user.quota_reset_date = nextResetStr;
+              trafficReset = true;
+            }
+          }
+
           const packsResult = await DB.prepare(
             'SELECT id, gb, used, days, price, expire, created_at FROM traffic_packs WHERE username = ? AND expire > ? ORDER BY expire ASC, created_at ASC'
           ).bind(username, nowStr).all();
@@ -2882,7 +2904,8 @@ export default {
               bonus_remaining_gb: bonusRemainingGb,
               bonus_packs: bonusPacks,
               is_vip_valid: isVipValid, days_remaining: daysRemaining, auto_renew: !!user.auto_rewn,
-              max_devices: Number(user.max_devices) || 3
+              max_devices: Number(user.max_devices) || 3,
+              traffic_reset: trafficReset
             }
           });
         } catch (err) {
@@ -4071,16 +4094,6 @@ ${contract.contract_content.replace(/<script[^>]*>.*?<\/script>/gi, '')}
           
           const now = new Date();
           
-          const linkConfig = await DB
-            .prepare('SELECT key, value FROM link WHERE key IN (?, ?, ?, ?)')
-            .bind('clash_monthly', 'v2ray_monthly', 'clash_yearly', 'v2ray_yearly')
-            .all();
-          
-          const config = {};
-          linkConfig.results.forEach(row => {
-            config[row.key] = row.value;
-          });
-          
           const user = await DB
             .prepare('SELECT username, v_expire_date, v_token, v_link_clash, v_link_v2ray FROM user WHERE username = ?')
             .bind(username)
@@ -4097,8 +4110,8 @@ ${contract.contract_content.replace(/<script[^>]*>.*?<\/script>/gi, '')}
           const newVToken = generateVToken();
           
           const result = await DB
-            .prepare('UPDATE user SET v_token = ?, v_link_clash = ?, v_link_v2ray = ? WHERE username = ?')
-            .bind(newVToken, config.clash_monthly, config.v2ray_monthly, username)
+            .prepare('UPDATE user SET v_token = ? WHERE username = ?')
+            .bind(newVToken, username)
             .run();
           
           if (result.success && result.meta.changes > 0) {
@@ -4455,6 +4468,19 @@ ${contract.contract_content.replace(/<script[^>]*>.*?<\/script>/gi, '')}
           }
         }
         return resJson({ code: 200, data: results });
+      }
+
+      // ========== 检测任意订阅链接（节点链接用，无需用户名） ==========
+      if (path === '/api/check-link' && request.method === 'GET') {
+        const link = url.searchParams.get('url');
+        if (!link) return resJson({ code: 400, msg: '缺少url参数' }, 400);
+        try {
+          const res = await fetch(link);
+          const info = res.headers.get('subscription-userinfo');
+          return resJson({ code: 200, data: { link, subscription_userinfo: info, ok: res.ok, status: res.status } });
+        } catch (err) {
+          return resJson({ code: 200, data: { link, error: err.message } });
+        }
       }
 
       // ========== 获取所有节点链接 ==========
@@ -5685,6 +5711,7 @@ ${contract.contract_content.replace(/<script[^>]*>.*?<\/script>/gi, '')}
             if (content && !cur.content) cur.content = content;
             clicks[ad_id] = cur;
             await DB.prepare('UPDATE user SET ad_clicks = ? WHERE username = ?').bind(JSON.stringify(clicks), username).run();
+            ctx.waitUntil(notifyAdmin('广告点击', `用户 ${username} 点击了广告 ${ad_id}，累计 ${cur.count} 次${content ? ` | ${content}` : ''}`));
             return resJson({ code: 200, msg: '记录成功', count: cur.count });
           } catch (err) {
             return resJson({ code: 500, msg: '记录失败', error: err.message }, 500);

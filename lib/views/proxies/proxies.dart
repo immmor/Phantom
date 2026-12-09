@@ -191,6 +191,20 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
   /// 切换到免费 / VIP 订阅；订阅不存在时按需下载。
   Future<void> _switchNodeProfile({required bool vip}) async {
     if (_switchingProfile) return;
+
+    final vToken = await preferences.getVToken();
+    final vExpireDate = await preferences.getVExpireDate();
+    final isVip = vToken != null &&
+        vToken.isNotEmpty &&
+        vExpireDate != null &&
+        (parseServerDate(vExpireDate)?.isAfter(DateTime.now()) ?? false);
+
+    // 点 VIP Tab 时先校验身份，过期一律提示开通，不受残留订阅影响
+    if (vip && !isVip) {
+      _showVipUpgrade();
+      return;
+    }
+
     final existing = _findProfile(vip: vip);
     if (existing != null) {
       if (ref.read(currentProfileIdProvider) != existing.id) {
@@ -202,18 +216,6 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
     final username = await preferences.getUsername();
     if (username == null || username.isEmpty) {
       _showSnack(appLocalizations.needLogin);
-      return;
-    }
-
-    final vToken = await preferences.getVToken();
-    final vExpireDate = await preferences.getVExpireDate();
-    final isVip = vToken != null &&
-        vToken.isNotEmpty &&
-        vExpireDate != null &&
-        (DateTime.tryParse(vExpireDate)?.isAfter(DateTime.now()) ?? false);
-
-    if (vip && !isVip) {
-      _showVipUpgrade();
       return;
     }
 

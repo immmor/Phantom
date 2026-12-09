@@ -271,6 +271,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "delay": MessageLookupByLibrary.simpleMessage("Delay"),
     "delaySort": MessageLookupByLibrary.simpleMessage("Sort by delay"),
     "delayTest": MessageLookupByLibrary.simpleMessage("Speed Test"),
+    "vipExpiredAutoDisconnect": MessageLookupByLibrary.simpleMessage("VIP expired, connection closed automatically"),
+    "trafficLimitAutoDisconnect": MessageLookupByLibrary.simpleMessage("Traffic limit reached, connection closed automatically"),
     "delete": MessageLookupByLibrary.simpleMessage("Delete"),
     "deleteMultipTip": m1,
     "deleteTip": m2,

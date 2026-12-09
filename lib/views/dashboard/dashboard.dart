@@ -31,8 +31,7 @@ Future<String?> _renewVip(int duration) async {
   if (username == null) return '用户未登录';
   // 记录续费前的 VIP 状态，用于区分「叠加续费」与「新开 / 过期重开」
   final oldExpireStr = await preferences.getVExpireDate();
-  final oldExpire =
-      oldExpireStr == null ? null : DateTime.tryParse(oldExpireStr);
+  final oldExpire = parseServerDate(oldExpireStr);
   final wasVip = oldExpire != null && oldExpire.isAfter(DateTime.now());
   try {
     final dio = Dio()
@@ -61,7 +60,7 @@ Future<String?> _renewVip(int duration) async {
       await preferences.setVExpireDate(data['v_expire_date']);
       await preferences.setVToken(data['v_token']);
       await markVipRenewed(
-        DateTime.tryParse(data['v_expire_date']?.toString() ?? ''),
+        parseServerDate(data['v_expire_date']?.toString()),
         wasVip,
       );
       return null;
@@ -383,7 +382,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                         if (isEdit) return const SizedBox.shrink();
                         final (expireDate, balance) = userInfo;
                         final isVip = expireDate != null &&
-                            DateTime.tryParse(expireDate)?.isAfter(DateTime.now()) == true;
+                            parseServerDate(expireDate)?.isAfter(DateTime.now()) == true;
                         return Container(
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

@@ -11,6 +11,7 @@ import 'package:fl_clash/models/profile.dart';
 import 'package:fl_clash/pages/support_chat.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/webview_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,13 +73,82 @@ final ValueNotifier<DateTime?> extraTrafficExpire = ValueNotifier<DateTime?>(nul
 final ValueNotifier<List<_ExtraTrafficPack>> extraTrafficPacks =
     ValueNotifier<List<_ExtraTrafficPack>>(const []);
 
+/// 当前计费周期内已用月配额（字节），以服务端 used_quota 为准。
+final syncedUsedQuotaBytes = ValueNotifier<double>(0.0);
+
+/// 上次上报成功后本地新增、尚未计入服务端的流量（字节）。
+final unsyncedTrafficBytes = ValueNotifier<double>(0.0);
+
+const double _gbBytes = 1024.0 * 1024.0 * 1024.0;
+
+/// 当前周期已用流量（字节）：月配额已用 + 额外流量包已用 + 本地未上报增量。
+double get cycleTrafficUsed =>
+    syncedUsedQuotaBytes.value +
+    unsyncedTrafficBytes.value +
+    extraTrafficPacks.value.fold(
+      0.0,
+      (sum, pack) => sum + pack.used * _gbBytes,
+    );
+
+/// 当前周期总容量（字节）：月配额 + 额外流量包总量。
+/// 签到奖励为纯本地数据，服务端不计入配额，故这里也不参与计算。
+double get cycleTrafficLimit =>
+    monthlyQuotaBytes.value +
+    extraTrafficPacks.value.fold(
+      0.0,
+      (sum, pack) => sum + pack.gb * _gbBytes,
+    );
+
+/// 用服务端下发的周期数据刷新已用配额与额外流量包。
+/// [valid] 为 false 时视为没有有效 VIP，额外流量包全部失效。
+void syncCycleUsage(dynamic data, {required bool valid}) {
+  final usedQuota = data is Map ? data['used_quota'] : null;
+  if (usedQuota is num) {
+    syncedUsedQuotaBytes.value = usedQuota.toDouble() * 1024 * 1024;
+  }
+  final rawPacks = data is Map ? data['bonus_packs'] : null;
+  final now = DateTime.now();
+  final packs = <_ExtraTrafficPack>[];
+  if (rawPacks is List) {
+    for (final item in rawPacks) {
+      if (item is! Map) continue;
+      final expire = parseServerDate(item['expire']?.toString());
+      if (expire == null || !expire.isAfter(now)) continue;
+      final gb = (item['gb'] as num?)?.toDouble() ?? 0;
+      final used = (item['used'] as num?)?.toDouble() ?? 0;
+      if (gb - used <= 0) continue;
+      packs.add(_ExtraTrafficPack(
+        id: item['id']?.toString() ?? '',
+        gb: gb,
+        used: used,
+        days: (item['days'] as num?)?.toInt() ?? 0,
+        expire: expire,
+      ));
+    }
+  }
+  final activePacks = valid ? packs : <_ExtraTrafficPack>[];
+  final remainingGb =
+      activePacks.fold<double>(0, (sum, pack) => sum + pack.remainingGb);
+  extraTrafficPacks.value = activePacks;
+  extraTrafficBytes.value = remainingGb * _gbBytes;
+  extraTrafficExpire.value =
+      activePacks.isNotEmpty ? activePacks.first.expire : null;
+}
+
+/// 没有登录账号时清空周期用量缓存。
+void _resetCycleUsage() {
+  extraTrafficBytes.value = 0;
+  extraTrafficExpire.value = null;
+  extraTrafficPacks.value = const [];
+  syncedUsedQuotaBytes.value = 0;
+  unsyncedTrafficBytes.value = 0;
+}
+
 /// 同步 VIP 额外流量；无有效 VIP 或额度已过期时归零。
 Future<void> refreshExtraTraffic() async {
   final username = await preferences.getUsername();
   if (username == null) {
-    extraTrafficBytes.value = 0;
-    extraTrafficExpire.value = null;
-    extraTrafficPacks.value = const [];
+    _resetCycleUsage();
     return;
   }
   try {
@@ -96,40 +166,25 @@ Future<void> refreshExtraTraffic() async {
       queryParameters: {'username': username},
     );
     final data = res.data['data'];
-    final valid = data?['is_vip_valid'] == true;
-    final now = DateTime.now();
-    final rawPacks = data?['bonus_packs'];
-    final packs = <_ExtraTrafficPack>[];
-    if (rawPacks is List) {
-      for (final item in rawPacks) {
-        if (item is! Map) continue;
-        final rawExpire = item['expire']?.toString();
-        final expire = rawExpire == null
-            ? null
-            : DateTime.tryParse('${rawExpire.replaceFirst(' ', 'T')}Z');
-        if (expire == null || !expire.isAfter(now)) continue;
-        final gb = (item['gb'] as num?)?.toDouble() ?? 0;
-        final used = (item['used'] as num?)?.toDouble() ?? 0;
-        if (gb - used <= 0) continue;
-        packs.add(_ExtraTrafficPack(
-          id: item['id']?.toString() ?? '',
-          gb: gb,
-          used: used,
-          days: (item['days'] as num?)?.toInt() ?? 0,
-          expire: expire,
-        ));
-      }
+    // 服务端以数据库为准下发最新到期时间，写回本地供卡片展示
+    final rawExpireDate = data is Map ? data['v_expire_date']?.toString() : null;
+    if (rawExpireDate != null && rawExpireDate.isNotEmpty) {
+      await preferences.setVExpireDate(rawExpireDate);
     }
-    final remainingGb =
-        packs.fold<double>(0, (sum, pack) => sum + pack.remainingGb);
-    final activePacks = valid ? packs : <_ExtraTrafficPack>[];
-    extraTrafficPacks.value = activePacks;
-    extraTrafficBytes.value = valid ? remainingGb * 1024 * 1024 * 1024 : 0;
-    extraTrafficExpire.value =
-        valid && activePacks.isNotEmpty ? activePacks.first.expire : null;
+    // 服务端在 VIP 到期时重置了设备累计基线，本地缓存同步清零，
+    // 否则下次上报的差值还是从旧基线算起。
+    if (data is Map && data['traffic_reset'] == true) {
+      await preferences.setCachedTotalUpTraffic(null);
+      await preferences.setCachedTotalDownTraffic(null);
+      syncedTraffic.value = null;
+      unsyncedTrafficBytes.value = 0;
+      globalState.container?.read(cachedTrafficProvider.notifier).reload();
+    }
+    final valid = data is Map && data['is_vip_valid'] == true;
+    syncCycleUsage(data, valid: valid);
     debugPrint(
-      '[traffic] bonus code=${res.data['code']} valid=$valid '
-      'packs=${activePacks.length} remaining_gb=$remainingGb',
+      '[traffic] valid=$valid packs=${extraTrafficPacks.value.length} '
+      'used_quota=${syncedUsedQuotaBytes.value}',
     );
   } catch (e) {
     debugPrint('同步 VIP 额外流量失败：$e');
@@ -150,6 +205,9 @@ Future<void> reloadAccountScopedCache(ProviderContainer container) async {
   // _initialized 短路而显示成 0。
   await container.read(cachedTrafficProvider.notifier).reload();
   syncedTraffic.value = null;
+  // 账号已切换，周期用量等下一次上报后由服务端重新下发
+  syncedUsedQuotaBytes.value = 0;
+  unsyncedTrafficBytes.value = 0;
   // 登录/切换账号后立即同步一次账号总用量
   await appController.reportTrafficUsage(force: true);
 }
@@ -375,14 +433,19 @@ final phantomHomeProvider = FutureProvider<PhantomUserInfo?>((ref) async {
   final expireDateStr = await preferences.getVExpireDate();
   final balance = await preferences.getBalance();
 
-  DateTime? expireDate;
-  if (expireDateStr != null) {
-    expireDate = DateTime.tryParse(expireDateStr);
-  }
+  final expireDate = parseServerDate(expireDateStr);
 
   final startDate = await syncVipStartDate(expireDate);
 
-  // VIP 额外流量在后台刷新，不阻塞用户信息展示
+  // 周期口径：服务端月配额已用 + 额外流量包已用 + 本地未上报增量
+  final usedBytes = cycleTrafficUsed;
+  final maxBytes = cycleTrafficLimit;
+  final hasQuota = usedBytes < maxBytes;
+  final isVip = expireDate != null &&
+      expireDate.isAfter(DateTime.now()) &&
+      hasQuota;
+
+  // VIP 状态在后台同步，不阻塞卡片先显示本地缓存
   unawaited(refreshExtraTraffic());
 
   return PhantomUserInfo(
@@ -390,6 +453,7 @@ final phantomHomeProvider = FutureProvider<PhantomUserInfo?>((ref) async {
     balance: balance,
     expireDate: expireDate,
     startDate: startDate,
+    isVip: isVip,
   );
 });
 
@@ -498,9 +562,7 @@ Future<void> markVipRenewed(DateTime? newExpireDate, bool wasVip) async {
 /// 从本地缓存读取到期时间并同步权益起始时间
 Future<void> syncVipStartDateFromLocal() async {
   final expireDateStr = await preferences.getVExpireDate();
-  await syncVipStartDate(
-    expireDateStr == null ? null : DateTime.tryParse(expireDateStr),
-  );
+  await syncVipStartDate(parseServerDate(expireDateStr));
 }
 
 Future<String?> renewVip(int duration) async {
@@ -508,8 +570,7 @@ Future<String?> renewVip(int duration) async {
   if (username == null) return appLocalizations.userNotLoggedIn;
   // 记录续费前的 VIP 状态，用于区分「叠加续费」与「新开 / 过期重开」
   final oldExpireStr = await preferences.getVExpireDate();
-  final oldExpire =
-      oldExpireStr == null ? null : DateTime.tryParse(oldExpireStr);
+  final oldExpire = parseServerDate(oldExpireStr);
   final wasVip = oldExpire != null && oldExpire.isAfter(DateTime.now());
   try {
     final dio = Dio()
@@ -538,7 +599,7 @@ Future<String?> renewVip(int duration) async {
       await preferences.setVExpireDate(data['v_expire_date']);
       await preferences.setVToken(data['v_token']);
       await markVipRenewed(
-        DateTime.tryParse(data['v_expire_date']?.toString() ?? ''),
+        parseServerDate(data['v_expire_date']?.toString()),
         wasVip,
       );
       return null;
@@ -559,7 +620,7 @@ Future<String?> buyAddTraffic({
 }) async {
   final username = await preferences.getUsername();
   if (username == null) return appLocalizations.userNotLoggedIn;
-  final expireDate = DateTime.tryParse(await preferences.getVExpireDate() ?? '');
+  final expireDate = parseServerDate(await preferences.getVExpireDate());
   final duration = expireDate != null &&
           expireDate.difference(DateTime.now()).inDays > 180
       ? 365
@@ -647,9 +708,10 @@ Future<void> refreshUserBalance(WidgetRef ref) async {
   }
 }
 
-/// 刷新用户卡片里的全部信息：余额重新请求服务器，其余数据失效后重新读取缓存
+/// 刷新用户卡片里的全部信息：余额与 VIP 状态重新请求服务器，其余数据失效后重新读取缓存
 Future<void> refreshUserCard(WidgetRef ref) async {
   await refreshUserBalance(ref);
+  await refreshExtraTraffic();
   ref.invalidate(phantomHomeProvider);
   ref.invalidate(userMessagesProvider);
   ref.invalidate(lastCheckInDateProvider);
@@ -808,15 +870,16 @@ class PhantomUserInfo {
   final double? balance;
   final DateTime? expireDate;
   final DateTime? startDate;
+  // 创建时定格的 VIP 状态：倒计时归零不翻转，续费后 provider 重建才更新
+  final bool isVip;
 
   PhantomUserInfo({
     required this.username,
     this.balance,
     this.expireDate,
     this.startDate,
-  });
-
-  bool get isVip => expireDate != null && expireDate!.isAfter(DateTime.now());
+    bool? isVip,
+  }) : isVip = isVip ?? (expireDate != null && expireDate.isAfter(DateTime.now()));
 
   String get expireDateShow => expireDate?.show ?? appLocalizations.infiniteTime;
 
@@ -1478,7 +1541,9 @@ class UserCardWidget extends ConsumerWidget {
       animation: Listenable.merge([
         monthlyQuotaBytes,
         syncedTraffic,
-        extraTrafficBytes,
+        syncedUsedQuotaBytes,
+        unsyncedTrafficBytes,
+        extraTrafficPacks,
       ]),
       builder: (context, child) => Consumer(
         builder: (context, ref, child) {
@@ -1488,10 +1553,9 @@ class UserCardWidget extends ConsumerWidget {
           final synced = syncedTraffic.value;
           final up = synced?.up ?? cachedTraffic.up;
           final down = synced?.down ?? cachedTraffic.down;
-          final usedBytes = up + down;
-          final maxBytes = monthlyQuotaBytes.value +
-              checkInBonusTraffic.value +
-              extraTrafficBytes.value; // 总配额 = 月配额 + 签到奖励 + VIP 额外流量
+          // 限额展示与判断统一使用周期口径，避免累计值跨周期误判
+          final usedBytes = cycleTrafficUsed;
+          final maxBytes = cycleTrafficLimit;
           final progress =
               maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
           return Row(
@@ -1589,8 +1653,12 @@ class UserCardWidget extends ConsumerWidget {
     );
   }
 
-  static Widget _buildRenewalButton(BuildContext context, WidgetRef ref, PhantomUserInfo userInfo) {
-    final isVip = userInfo.isVip;
+  static Widget _buildRenewalButton(
+    BuildContext context,
+    WidgetRef ref,
+    PhantomUserInfo userInfo,
+  ) {
+    final vip = userInfo.isVip;
     final primary = context.colorScheme.primary;
     return TapScale(
       onTap: () => _showVipBottomSheet(context, ref, userInfo),
@@ -1599,19 +1667,17 @@ class UserCardWidget extends ConsumerWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
-          gradient: isVip
-              ? const LinearGradient(colors: [_goldDark, _gold])
-              : null,
-          color: isVip ? null : primary.withValues(alpha: 0.12),
+          gradient: vip ? const LinearGradient(colors: [_goldDark, _gold]) : null,
+          color: vip ? null : primary.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
-          border: isVip
+          border: vip
               ? null
               : Border.all(color: primary.withValues(alpha: 0.35), width: 1),
         ),
         child: Text(
           context.appLocalizations.renew,
           style: TextStyle(
-            color: isVip ? Colors.white : primary,
+            color: vip ? Colors.white : primary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),

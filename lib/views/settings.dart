@@ -344,6 +344,8 @@ class _ClearCacheItem extends ConsumerWidget {
     // 清除流量缓存
     await preferences.setCachedTotalUpTraffic(null);
     await preferences.setCachedTotalDownTraffic(null);
+    // 尚未上报的本地增量一并丢弃，避免与新基线重复计算
+    unsyncedTrafficBytes.value = 0;
     
     // 清除签到日期缓存（重置为未签到状态）
     await preferences.setLastCheckInDate(DateTime(1970));

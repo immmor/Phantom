@@ -489,5 +489,7 @@
   "restoreOnlyConfig": "Восстановить только файлы конфигурации",
   "restoreAllData": "Восстановить все данные",
   "addProfile": "Добавить профиль",
-  "delayTest": "Тест скорости"
+  "delayTest": "Тест скорости",
+  "vipExpiredAutoDisconnect": "Срок действия VIP истёк, соединение автоматически закрыто",
+  "trafficLimitAutoDisconnect": "Достигнут лимит трафика, соединение автоматически закрыто"
 }

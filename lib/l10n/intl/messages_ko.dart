@@ -23,6 +23,8 @@ class MessageLookup extends MessageLookupByLibrary {
     'days': MessageLookupByLibrary.simpleMessage('일'),
     'defaultText': MessageLookupByLibrary.simpleMessage('기본값'),
     'delayTest': MessageLookupByLibrary.simpleMessage('속도 테스트'),
+    'vipExpiredAutoDisconnect': MessageLookupByLibrary.simpleMessage('VIP expired, connection closed automatically'),
+    'trafficLimitAutoDisconnect': MessageLookupByLibrary.simpleMessage('Traffic limit reached, connection closed automatically'),
     'direct': MessageLookupByLibrary.simpleMessage('직접'),
     'global': MessageLookupByLibrary.simpleMessage('전역'),
     'home': MessageLookupByLibrary.simpleMessage('홈'),

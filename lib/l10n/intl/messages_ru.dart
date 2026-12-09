@@ -278,6 +278,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "delay": MessageLookupByLibrary.simpleMessage("Задержка"),
     "delaySort": MessageLookupByLibrary.simpleMessage("Сортировка по задержке"),
     "delayTest": MessageLookupByLibrary.simpleMessage("Тест скорости"),
+    "vipExpiredAutoDisconnect": MessageLookupByLibrary.simpleMessage("Срок действия VIP истёк, соединение автоматически закрыто"),
+    "trafficLimitAutoDisconnect": MessageLookupByLibrary.simpleMessage("Достигнут лимит трафика, соединение автоматически закрыто"),
     "delete": MessageLookupByLibrary.simpleMessage("Удалить"),
     "deleteMultipTip": m1,
     "deleteTip": m2,

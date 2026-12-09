@@ -23,6 +23,8 @@ class MessageLookup extends MessageLookupByLibrary {
     'days': MessageLookupByLibrary.simpleMessage('أيام'),
     'defaultText': MessageLookupByLibrary.simpleMessage('افتراضي'),
     'delayTest': MessageLookupByLibrary.simpleMessage('اختبار السرعة'),
+    'vipExpiredAutoDisconnect': MessageLookupByLibrary.simpleMessage('VIP expired, connection closed automatically'),
+    'trafficLimitAutoDisconnect': MessageLookupByLibrary.simpleMessage('Traffic limit reached, connection closed automatically'),
     'direct': MessageLookupByLibrary.simpleMessage('مباشر'),
     'global': MessageLookupByLibrary.simpleMessage('عام'),
     'home': MessageLookupByLibrary.simpleMessage('الرئيسية'),

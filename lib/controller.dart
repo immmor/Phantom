@@ -22,6 +22,7 @@ class AppController {
   late final WidgetRef _ref;
   bool isAttach = false;
   bool _trafficLimitDisconnected = false;
+  bool _vipExpiredDisconnected = false;
   DateTime? _lastTrafficReportAt;
   int? _originalPrimaryColor; // 首次连接前用户设置的主题色，断开时恢复
 
@@ -277,6 +278,32 @@ extension ProfilesControllerExt on AppController {
         _ref.read(currentProfileIdProvider.notifier).value = null;
         updateStatus(false);
       }
+    }
+  }
+
+  /// 只删除 VIP 订阅，保留免费节点。
+  /// 当前选中的是 VIP 时切到免费节点；没有其它节点则断开连接。
+  Future<void> removeVipProfiles() async {
+    final vipProfiles = _ref
+        .read(profilesProvider)
+        .where((p) => p.url.contains('/vip/clash'))
+        .toList();
+    if (vipProfiles.isEmpty) return;
+    final currentId = _ref.read(currentProfileIdProvider);
+    final notifier = _ref.read(profilesProvider.notifier);
+    for (final profile in vipProfiles) {
+      notifier.del(profile.id);
+      clearEffect(profile.id);
+    }
+    if (currentId == null || !vipProfiles.any((p) => p.id == currentId)) {
+      return;
+    }
+    final remaining = _ref.read(profilesProvider);
+    if (remaining.isNotEmpty) {
+      _ref.read(currentProfileIdProvider.notifier).value = remaining.first.id;
+    } else {
+      _ref.read(currentProfileIdProvider.notifier).value = null;
+      await updateStatus(false);
     }
   }
 
@@ -574,8 +601,9 @@ extension SetupControllerExt on AppController {
 
   Future<void> updateStatus(bool isStart, {bool isInit = false}) async {
     if (isStart) {
-      // 重新连接时重置流量限额断开标记，保证新会话可再次触发限额断开
+      // 重新连接时重置限额与 VIP 到期断开标记，保证新会话可再次触发
       _trafficLimitDisconnected = false;
+      _vipExpiredDisconnected = false;
       if (!isInit) {
         final res = await tryStartCore(true);
         if (res) {
@@ -599,8 +627,6 @@ extension SetupControllerExt on AppController {
         _applyConnectionTheme(true);
       }
     } else {
-      // 断开连接时把本机累计流量补报一次
-      await reportTrafficUsage(force: true);
       await globalState.handleStop();
       _applyConnectionTheme(false);
       coreController.resetTraffic();
@@ -608,6 +634,8 @@ extension SetupControllerExt on AppController {
       _ref.read(totalTrafficProvider.notifier).value = Traffic();
       _ref.read(runTimeProvider.notifier).value = null;
       addCheckIp();
+      // 断连后再补报流量，不阻塞断开；上报失败下次仍会重试
+      unawaited(reportTrafficUsage(force: true));
     }
   }
 
@@ -1184,6 +1212,8 @@ extension CommonControllerExt on AppController {
         await _ref
             .read(cachedTrafficProvider.notifier)
             .addTraffic(Traffic(up: deltaUp, down: deltaDown));
+        // 本地新增但尚未上报的流量，参与周期限额的实时判断
+        unsyncedTrafficBytes.value += deltaUp + deltaDown;
         // 服务端快照 + 本次尚未上报的增量，保证卡片实时
         final synced = syncedTraffic.value;
         if (synced != null) {
@@ -1197,6 +1227,36 @@ extension CommonControllerExt on AppController {
     }
     _ref.read(totalTrafficProvider.notifier).value = current;
     await _handleTrafficLimit();
+    await _handleVipExpiry();
+  }
+
+  /// VIP 到期后自动断开连接（只触发一次，重新连接时重置）
+  Future<void> _handleVipExpiry() async {
+    if (_vipExpiredDisconnected) return;
+    if (_ref.read(runTimeProvider) == null) return;
+    final expireStr = await preferences.getVExpireDate();
+    if (expireStr == null || expireStr.isEmpty) return;
+    final expireDate = parseServerDate(expireStr);
+    if (expireDate == null || !expireDate.isBeforeNow) return;
+    // 只在当前使用 VIP 订阅时断开，切回免费节点后不受 VIP 到期影响
+    final profileId = _ref.read(currentProfileIdProvider);
+    final currentProfile = _ref
+        .read(profilesProvider)
+        .where((p) => p.id == profileId)
+        .firstOrNull;
+    if (currentProfile == null ||
+        !currentProfile.url.contains('/vip/clash')) {
+      return;
+    }
+    _vipExpiredDisconnected = true;
+    commonPrint.log('vip expired, disconnect', logLevel: LogLevel.warning);
+    await updateStatus(false);
+    await removeVipProfiles();
+    _ref.invalidate(phantomHomeProvider);
+    globalState.showMessage(
+      title: appLocalizations.tip,
+      message: TextSpan(text: appLocalizations.vipExpiredAutoDisconnect),
+    );
   }
 
   /// 上报本机累计流量（服务端按设备差值汇总），默认 3 小时一次
@@ -1212,6 +1272,13 @@ extension CommonControllerExt on AppController {
     // 失败也记录时间，避免网络异常时每秒重试；下次 force 时会立即重试
     _lastTrafficReportAt = now;
     if (data == null) return;
+    // 服务端已计入本次上报，本地未上报增量清零，并以服务端周期用量为基准
+    unsyncedTrafficBytes.value = 0;
+    final expireDate = parseServerDate(await preferences.getVExpireDate());
+    syncCycleUsage(
+      data,
+      valid: expireDate?.isAfter(DateTime.now()) ?? false,
+    );
     final up = (data['up_total'] as num?)?.toDouble();
     final down = (data['down_total'] as num?)?.toDouble();
     if (up != null && down != null) {
@@ -1227,23 +1294,24 @@ extension CommonControllerExt on AppController {
   Future<void> _handleTrafficLimit() async {
     if (_trafficLimitDisconnected) return;
     if (_ref.read(runTimeProvider) == null) return;
-    final cached = _ref.read(cachedTrafficProvider);
-    final synced = syncedTraffic.value;
-    final usedBytes =
-        synced != null ? synced.up + synced.down : cached.up + cached.down;
-    final maxBytes = monthlyQuotaBytes.value +
-        checkInBonusTraffic.value +
-        extraTrafficBytes.value;
-    if (usedBytes < maxBytes) return;
+    // 周期口径：服务端月配额已用 + 额外流量包已用 + 本地未上报增量
+    final usedBytes = cycleTrafficUsed;
+    final maxBytes = cycleTrafficLimit;
+    if (maxBytes <= 0 || usedBytes < maxBytes) return;
+    // 断开前先与服务端对一次数，避免周期边界或缓存偏差导致误断
+    await reportTrafficUsage(force: true);
+    if (cycleTrafficUsed < cycleTrafficLimit) return;
     _trafficLimitDisconnected = true;
     commonPrint.log(
       'traffic limit reached, disconnect',
       logLevel: LogLevel.warning,
     );
     await updateStatus(false);
+    await removeVipProfiles();
+    _ref.invalidate(phantomHomeProvider);
     globalState.showMessage(
       title: appLocalizations.tip,
-      message: const TextSpan(text: '已达流量限额，已自动断开连接'),
+      message: TextSpan(text: appLocalizations.trafficLimitAutoDisconnect),
     );
   }
 

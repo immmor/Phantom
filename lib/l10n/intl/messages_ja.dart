@@ -206,6 +206,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "delay": MessageLookupByLibrary.simpleMessage("遅延"),
     "delaySort": MessageLookupByLibrary.simpleMessage("遅延順"),
     "delayTest": MessageLookupByLibrary.simpleMessage("速度テスト"),
+    "vipExpiredAutoDisconnect": MessageLookupByLibrary.simpleMessage("VIP の有効期限が切れました。自動的に切断されました"),
+    "trafficLimitAutoDisconnect": MessageLookupByLibrary.simpleMessage("通信量の上限に達しました。自動的に切断されました"),
     "delete": MessageLookupByLibrary.simpleMessage("削除"),
     "deleteMultipTip": m1,
     "deleteTip": m2,

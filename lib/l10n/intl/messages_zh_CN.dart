@@ -186,6 +186,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "delay": MessageLookupByLibrary.simpleMessage("延迟"),
     "delaySort": MessageLookupByLibrary.simpleMessage("按延迟排序"),
     "delayTest": MessageLookupByLibrary.simpleMessage("测速"),
+    "vipExpiredAutoDisconnect": MessageLookupByLibrary.simpleMessage("VIP 已到期，已自动断开连接"),
+    "trafficLimitAutoDisconnect": MessageLookupByLibrary.simpleMessage("已达流量限额，已自动断开连接"),
     "delete": MessageLookupByLibrary.simpleMessage("删除"),
     "deleteMultipTip": m1,
     "deleteTip": m2,

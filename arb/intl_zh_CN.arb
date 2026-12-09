@@ -481,5 +481,7 @@
   "restoreOnlyConfig": "仅恢复配置文件",
   "restoreAllData": "恢复所有数据",
   "addProfile": "添加配置",
-  "delayTest": "测速"
+  "delayTest": "测速",
+  "vipExpiredAutoDisconnect": "VIP 已到期，已自动断开连接",
+  "trafficLimitAutoDisconnect": "已达流量限额，已自动断开连接"
 }
