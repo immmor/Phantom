@@ -73,6 +73,8 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
       await restoreCheckInBonus();
       // 启动时同步一次账号维度总用量
       await appController.reportTrafficUsage(force: true);
+      // 启动时刷新当前用户信息卡片
+      await refreshUserCard();
     });
   }
 

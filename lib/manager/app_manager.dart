@@ -69,6 +69,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
       render?.resume();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         appController.tryCheckIp();
+        appController.checkFreeProfileExpiry(force: true);
         if (system.isAndroid) {
           appController.tryStartCore();
         }

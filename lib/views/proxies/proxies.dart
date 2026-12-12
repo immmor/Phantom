@@ -231,8 +231,8 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
       final profile = await addProfileDirect(
         ProviderScope.containerOf(context),
         vip
-            ? 'https://api.immmor.com/vip/clash?v=${Uri.encodeComponent(vToken ?? '')}'
-            : 'https://api.immmor.com/free/clash?username=${Uri.encodeComponent(username)}',
+            ? 'https://api.funbua.uk/vip/clash?v=${Uri.encodeComponent(vToken ?? '')}'
+            : 'https://api.funbua.uk/free/clash?username=${Uri.encodeComponent(username)}',
         vip ? appLocalizations.vipNodes : appLocalizations.freeNodes,
         autoSelect: false,
       );

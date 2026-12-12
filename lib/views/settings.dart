@@ -155,7 +155,7 @@ class _RefreshUserCardButtonState extends ConsumerState<_RefreshUserCardButton>
     setState(() => _isRefreshing = true);
     _rotateController.repeat();
     try {
-      await refreshUserCard(ref);
+      await refreshUserCard();
     } finally {
       if (!mounted) return;
       _rotateController.stop();
@@ -341,22 +341,16 @@ class _ClearCacheItem extends ConsumerWidget {
   }
 
   void _handleClearCache(BuildContext context, WidgetRef ref) async {
-    // 清除流量缓存
-    await preferences.setCachedTotalUpTraffic(null);
-    await preferences.setCachedTotalDownTraffic(null);
-    // 尚未上报的本地增量一并丢弃，避免与新基线重复计算
-    unsyncedTrafficBytes.value = 0;
-    
+    // 清除流量缓存与本机累计基线
+    await appController.resetTrafficCounters();
+
     // 清除签到日期缓存（重置为未签到状态）
     await preferences.setLastCheckInDate(DateTime(1970));
     
     // 重置签到奖励流量
     await preferences.setCheckInBonusTraffic(null);
     checkInBonusTraffic.value = 0.0;
-    
-    // 刷新流量显示
-    ref.invalidate(cachedTrafficProvider);
-    
+
     // 刷新签到状态
     ref.invalidate(lastCheckInDateProvider);
     

@@ -23,6 +23,10 @@ class AppController {
   bool isAttach = false;
   bool _trafficLimitDisconnected = false;
   bool _vipExpiredDisconnected = false;
+  bool _isRefAttached = false;
+  bool _isCheckingFreeExpiry = false;
+  String? _freeExpiryHandledDay;
+  DateTime? _lastFreeExpiryAttemptAt;
   DateTime? _lastTrafficReportAt;
   int? _originalPrimaryColor; // 首次连接前用户设置的主题色，断开时恢复
 
@@ -38,6 +42,7 @@ class AppController {
   Future<void> attach(BuildContext context, WidgetRef ref) async {
     _context = context;
     _ref = ref;
+    _isRefAttached = true;
     await _init();
     isAttach = true;
     autoCheckUpdate();
@@ -55,7 +60,7 @@ extension InitControllerExt on AppController {
       );
     };
     updateTray();
-    autoUpdateProfiles();
+    unawaited(autoUpdateProfiles().then((_) => checkFreeProfileExpiry()));
     autoLaunch?.updateStatus(_ref.read(appSettingProvider).autoLaunch);
     if (!_ref.read(appSettingProvider).silentLaunch) {
       window?.show();
@@ -322,6 +327,55 @@ extension ProfilesControllerExt on AppController {
         commonPrint.log(e.toString(), logLevel: LogLevel.warning);
       }
     }
+  }
+
+  /// 免费节点有效期按签到日自然日结束，订阅最后更新时间跨日后立即重新下载。
+  /// 调用频率由每秒任务触发，内部按天和失败冷却做去重。
+  Future<void> checkFreeProfileExpiry({bool force = false}) async {
+    if (!_isRefAttached || _isCheckingFreeExpiry) return;
+    final now = DateTime.now();
+    final today = _localDayKey(now);
+    if (!force && _freeExpiryHandledDay == today) return;
+    if (!force &&
+        _lastFreeExpiryAttemptAt != null &&
+        now.difference(_lastFreeExpiryAttemptAt!) < const Duration(minutes: 5)) {
+      return;
+    }
+
+    final freeProfiles = _ref.read(profilesProvider).where((profile) {
+      return profile.type == ProfileType.url &&
+          profile.url.contains('/free/clash');
+    }).toList();
+    if (freeProfiles.isEmpty) {
+      _freeExpiryHandledDay = today;
+      return;
+    }
+
+    final expiredProfiles = freeProfiles.where((profile) {
+      final lastUpdateDate = profile.lastUpdateDate;
+      return lastUpdateDate == null || _localDayKey(lastUpdateDate) != today;
+    }).toList();
+    if (expiredProfiles.isEmpty) {
+      _freeExpiryHandledDay = today;
+      return;
+    }
+
+    _isCheckingFreeExpiry = true;
+    _lastFreeExpiryAttemptAt = now;
+    try {
+      for (final profile in expiredProfiles) {
+        await updateProfile(profile);
+      }
+      _freeExpiryHandledDay = today;
+    } catch (e) {
+      commonPrint.log(e.toString(), logLevel: LogLevel.warning);
+    } finally {
+      _isCheckingFreeExpiry = false;
+    }
+  }
+
+  String _localDayKey(DateTime dateTime) {
+    return '${dateTime.year}-${dateTime.month}-${dateTime.day}';
   }
 
   void putProfile(Profile profile) {
@@ -613,7 +667,11 @@ extension SetupControllerExt on AppController {
         if (!_ref.read(initProvider)) {
           return;
         }
-        await globalState.handleStart([updateRunTime, updateTraffic]);
+        await globalState.handleStart([
+          updateRunTime,
+          updateTraffic,
+          checkFreeProfileExpiry,
+        ]);
         _applyConnectionTheme(true);
         applyProfileDebounce(force: true, silence: true);
       } else {
@@ -621,7 +679,11 @@ extension SetupControllerExt on AppController {
         await applyProfile(
           force: true,
           preloadInvoke: () async {
-            await globalState.handleStart([updateRunTime, updateTraffic]);
+            await globalState.handleStart([
+              updateRunTime,
+              updateTraffic,
+              checkFreeProfileExpiry,
+            ]);
           },
         );
         _applyConnectionTheme(true);
@@ -1183,6 +1245,18 @@ extension CommonControllerExt on AppController {
     }
   }
 
+  /// 统一重置本地流量计数：内核累计、服务端快照、历史缓存与未上报增量。
+  Future<void> resetTrafficCounters() async {
+    coreController.resetTraffic();
+    _ref.read(trafficsProvider.notifier).clear();
+    _ref.read(totalTrafficProvider.notifier).value = Traffic();
+    syncedTraffic.value = null;
+    unsyncedTrafficBytes.value = 0;
+    await preferences.setCachedTotalUpTraffic(null);
+    await preferences.setCachedTotalDownTraffic(null);
+    await _ref.read(cachedTrafficProvider.notifier).reload();
+  }
+
   Future<void> updateTraffic() async {
     // 已断开连接时不再采集流量，防止定时任务残留导致状态反复刷新
     if (_ref.read(runTimeProvider) == null) return;
@@ -1200,6 +1274,7 @@ extension CommonControllerExt on AppController {
     _ref.read(trafficsProvider.notifier).addTraffic(traffic);
     final current = await coreController.getTotalTraffic(onlyStatisticsProxy);
     final previous = _ref.read(totalTrafficProvider);
+    var trafficReset = false;
     // 只把本次核心运行的增量并入历史流量缓存（跨重启累计），避免重复计数
     if (previous.up > 0 || previous.down > 0) {
       final deltaUp = (current.up - previous.up)
@@ -1222,10 +1297,12 @@ extension CommonControllerExt on AppController {
             down: synced.down + deltaDown,
           );
         }
-        await reportTrafficUsage();
+        trafficReset = await reportTrafficUsage();
       }
     }
-    _ref.read(totalTrafficProvider.notifier).value = current;
+    if (!trafficReset) {
+      _ref.read(totalTrafficProvider.notifier).value = current;
+    }
     await _handleTrafficLimit();
     await _handleVipExpiry();
   }
@@ -1260,18 +1337,18 @@ extension CommonControllerExt on AppController {
   }
 
   /// 上报本机累计流量（服务端按设备差值汇总），默认 3 小时一次
-  Future<void> reportTrafficUsage({bool force = false}) async {
+  Future<bool> reportTrafficUsage({bool force = false}) async {
     final now = DateTime.now();
     if (!force &&
         _lastTrafficReportAt != null &&
         now.difference(_lastTrafficReportAt!) < const Duration(hours: 3)) {
-      return;
+      return false;
     }
     final cached = _ref.read(cachedTrafficProvider);
     final data = await request.reportTraffic(up: cached.up, down: cached.down);
     // 失败也记录时间，避免网络异常时每秒重试；下次 force 时会立即重试
     _lastTrafficReportAt = now;
-    if (data == null) return;
+    if (data == null) return false;
     // 服务端已计入本次上报，本地未上报增量清零，并以服务端周期用量为基准
     unsyncedTrafficBytes.value = 0;
     final expireDate = parseServerDate(await preferences.getVExpireDate());
@@ -1279,15 +1356,22 @@ extension CommonControllerExt on AppController {
       data,
       valid: expireDate?.isAfter(DateTime.now()) ?? false,
     );
+    final quota = data['monthly_quota'];
+    if (quota is num) {
+      await applyMonthlyQuota(quota);
+    }
+    // 月周期重置时服务端同时清零设备累计，客户端也要重置内核基线，
+    // 否则下一次上报会把旧累计当成新流量重复计入。
+    if (data['traffic_reset'] == true) {
+      await resetTrafficCounters();
+      return true;
+    }
     final up = (data['up_total'] as num?)?.toDouble();
     final down = (data['down_total'] as num?)?.toDouble();
     if (up != null && down != null) {
       syncedTraffic.value = Traffic(up: up, down: down);
     }
-    final quota = data['monthly_quota'];
-    if (quota is num) {
-      await applyMonthlyQuota(quota);
-    }
+    return false;
   }
 
   /// 流量达到限额时自动断开连接

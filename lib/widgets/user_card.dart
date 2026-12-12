@@ -162,7 +162,7 @@ Future<void> refreshExtraTraffic() async {
         },
       );
     final res = await dio.get(
-      'https://api.immmor.com/api/vip-status',
+      'https://api.funbua.uk/api/vip-status',
       queryParameters: {'username': username},
     );
     final data = res.data['data'];
@@ -173,12 +173,8 @@ Future<void> refreshExtraTraffic() async {
     }
     // 服务端在 VIP 到期时重置了设备累计基线，本地缓存同步清零，
     // 否则下次上报的差值还是从旧基线算起。
-    if (data is Map && data['traffic_reset'] == true) {
-      await preferences.setCachedTotalUpTraffic(null);
-      await preferences.setCachedTotalDownTraffic(null);
-      syncedTraffic.value = null;
-      unsyncedTrafficBytes.value = 0;
-      globalState.container?.read(cachedTrafficProvider.notifier).reload();
+    if (data is Map && data['traffic_reset'] == true && appController.isAttach) {
+      await appController.resetTrafficCounters();
     }
     final valid = data is Map && data['is_vip_valid'] == true;
     syncCycleUsage(data, valid: valid);
@@ -473,7 +469,7 @@ final userMessagesProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
       );
 
     final res = await dio.get(
-      'https://api.immmor.com/api/messages',
+      'https://api.funbua.uk/api/messages',
       queryParameters: {'username': username},
     );
 
@@ -505,7 +501,7 @@ Future<bool> markUserMessagesRead(WidgetRef ref, {Object? messageId}) async {
         },
       );
     final res = await dio.post(
-      'https://api.immmor.com/api/messages/read',
+      'https://api.funbua.uk/api/messages/read',
       data: {
         'username': username,
         if (messageId != null) 'messageId': messageId,
@@ -585,7 +581,7 @@ Future<String?> renewVip(int duration) async {
     final price = await getVipPrice(duration);
     final pToken = await preferences.getPToken();
     final res = await dio.put(
-      'https://api.immmor.com/api/open-vip',
+      'https://api.funbua.uk/api/open-vip',
       data: {
         'username': username,
         'duration': duration,
@@ -641,7 +637,7 @@ Future<String?> buyAddTraffic({
       'price=$price duration=$duration hasToken=${pToken != null}',
     );
     final res = await dio.put(
-      'https://api.immmor.com/api/add-traffic',
+      'https://api.funbua.uk/api/add-traffic',
       data: {
         'username': username,
         'gb': gb,
@@ -681,7 +677,7 @@ String? _renewErrorMessage(DioException e) {  final data = e.response?.data;
 }
 
 /// 从服务器静默刷新余额（失败时保留本地缓存值）
-Future<void> refreshUserBalance(WidgetRef ref) async {
+Future<void> refreshUserBalance() async {
   final username = await preferences.getUsername();
   if (username == null) return;
   try {
@@ -695,13 +691,13 @@ Future<void> refreshUserBalance(WidgetRef ref) async {
         },
       );
     final res = await dio.get(
-      'https://api.immmor.com/api/balance',
+      'https://api.funbua.uk/api/balance',
       queryParameters: {'username': username},
     );
     if (res.data['code'] == 200) {
       final balance = (res.data['balance'] as num?)?.toDouble();
       await preferences.setBalance(balance);
-      ref.invalidate(phantomHomeProvider);
+      globalState.container?.invalidate(phantomHomeProvider);
     }
   } catch (e) {
     debugPrint('刷新余额失败：$e');
@@ -709,12 +705,12 @@ Future<void> refreshUserBalance(WidgetRef ref) async {
 }
 
 /// 刷新用户卡片里的全部信息：余额与 VIP 状态重新请求服务器，其余数据失效后重新读取缓存
-Future<void> refreshUserCard(WidgetRef ref) async {
-  await refreshUserBalance(ref);
+Future<void> refreshUserCard() async {
+  await refreshUserBalance();
   await refreshExtraTraffic();
-  ref.invalidate(phantomHomeProvider);
-  ref.invalidate(userMessagesProvider);
-  ref.invalidate(lastCheckInDateProvider);
+  globalState.container?.invalidate(phantomHomeProvider);
+  globalState.container?.invalidate(userMessagesProvider);
+  globalState.container?.invalidate(lastCheckInDateProvider);
 }
 
 /// 打开充值页面：先生成一次性免密授权码，让充值页自动登录，
@@ -735,7 +731,7 @@ Future<void> openPayPage(BuildContext context) async {
           },
         );
       final res = await dio.post(
-        'https://api.immmor.com/api/quick-login-ticket',
+        'https://api.funbua.uk/api/quick-login-ticket',
         data: {'username': username},
         options: Options(headers: {'Origin': 'https://phantom.immmor.com'}),
       );
@@ -912,7 +908,7 @@ class PhantomUserInfo {
 void showVipPurchaseSheet(BuildContext context, WidgetRef ref) {
   final userInfo = ref.read(phantomHomeProvider).value ??
       PhantomUserInfo(username: '');
-  UserCardWidget._showVipBottomSheet(context, ref, userInfo);
+  UserCardWidget._showVipBottomSheet(context, userInfo);
 }
 
 class _RefreshMessagesButton extends ConsumerStatefulWidget {
@@ -1099,7 +1095,7 @@ class UserCardWidget extends ConsumerWidget {
                                   ),
                                   TapScale(
                                     onTap: () =>
-                                        _showVipBottomSheet(context, ref, userInfo),
+                                        _showVipBottomSheet(context, userInfo),
                                     child: AnimatedContainer(
                                       duration:
                                           const Duration(milliseconds: 450),
@@ -1266,7 +1262,7 @@ class UserCardWidget extends ConsumerWidget {
         );
 
       final res = await dio.post(
-        'https://api.immmor.com/api/checkin',
+        'https://api.funbua.uk/api/checkin',
         data: {
           'username': username,
           // 与 JS Date#getTimezoneOffset 一致：UTC - 本地（东八区为 -480）
@@ -1661,7 +1657,7 @@ class UserCardWidget extends ConsumerWidget {
     final vip = userInfo.isVip;
     final primary = context.colorScheme.primary;
     return TapScale(
-      onTap: () => _showVipBottomSheet(context, ref, userInfo),
+      onTap: () => _showVipBottomSheet(context, userInfo),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
@@ -1730,9 +1726,9 @@ class UserCardWidget extends ConsumerWidget {
     );
   }
 
-  static void _showVipBottomSheet(BuildContext context, WidgetRef ref, PhantomUserInfo userInfo) {
+  static void _showVipBottomSheet(BuildContext context, PhantomUserInfo userInfo) {
     // 打开弹窗时静默刷新余额，成功后弹窗内会自动显示新值
-    refreshUserBalance(ref);
+    refreshUserBalance();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,

@@ -57,7 +57,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         );
 
       final res = await dio.post(
-        'https://api.immmor.com/api/login',
+        'https://api.funbua.uk/api/login',
         data: {'username': username, 'password': password},
       );
 
@@ -153,7 +153,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     // 免费节点：所有用户都保存
     final freeProfile = await _addProfile(
       container,
-      'https://api.immmor.com/free/clash?username=${Uri.encodeComponent(username ?? '')}',
+      'https://api.funbua.uk/free/clash?username=${Uri.encodeComponent(username ?? '')}',
       appLocalizations.freeNodes,
       !isVip,
     );
@@ -161,7 +161,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     if (isVip) {
       final vipProfile = await _addProfile(
         container,
-        'https://api.immmor.com/vip/clash?v=${Uri.encodeComponent(vToken)}',
+        'https://api.funbua.uk/vip/clash?v=${Uri.encodeComponent(vToken)}',
         appLocalizations.vipNodes,
         true,
       );

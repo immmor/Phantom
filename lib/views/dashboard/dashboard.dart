@@ -46,7 +46,7 @@ Future<String?> _renewVip(int duration) async {
     final price = await getVipPrice(duration);
     final pToken = await preferences.getPToken();
     final res = await dio.put(
-      'https://api.immmor.com/api/open-vip',
+      'https://api.funbua.uk/api/open-vip',
       data: {
         'username': username,
         'duration': duration,

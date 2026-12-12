@@ -64,6 +64,7 @@ class ApplicationState extends ConsumerState<Application> {
   void _autoUpdateProfilesTask() {
     _autoUpdateProfilesTaskTimer = Timer(const Duration(minutes: 20), () async {
       await appController.autoUpdateProfiles();
+      await appController.checkFreeProfileExpiry();
       _autoUpdateProfilesTask();
     });
   }
