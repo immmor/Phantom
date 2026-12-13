@@ -647,36 +647,47 @@ function verifySign(method, target, bodyStr, ts, nc, fp) {
 // 优先匹配 platform-arch，找不到时回退到 platform
 // iOS 暂无安装包，不放进下载表
 const R2_DOWNLOAD_BASE = 'https://download.funbua.uk/latest';
-const APP_UPDATE_VERSION = '1.2.7';
-const APP_UPDATE = {
-  version: APP_UPDATE_VERSION,
-  // 强制更新：设置版本号后，本地版本与之不一致时必须更新，弹窗不可关闭；留空表示不强制
-  // 例：forceUpdateVersion: '1.2.2' 表示低于/不等于 1.2.2 的用户必须更新
-  forceUpdateVersion: '1.2.7',
-  downloads: {
-    // Android
-    'android-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-arm64.apk`,
-    'android-armv7': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-armv7.apk`,
-    'android-x64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-x64.apk`,
-    android: `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-arm64.apk`,
-    // macOS
-    'macos-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-macos-arm64.dmg`,
-    'macos-x64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-macos-x64.dmg`,
-    macos: `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-macos-arm64.dmg`,
-    // Windows
-    'windows-x64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-windows-x64.exe`,
-    'windows-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-windows-arm64.exe`,
-    windows: `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-windows-x64.exe`,
-    // Linux
-    'linux-x64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-linux-x64.deb`,
-    'linux-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-linux-arm64.deb`,
-    linux: `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-linux-x64.deb`
-  },
-  changelog: [
-    '视觉与交互体验优化',
-    '修复已知问题'
-  ]
-};
+// 版本号由 Worker 环境变量下发，CI 发布时自动更新，无需再改代码：
+//   APP_UPDATE_VERSION    最新版本号（未设置时回退到 FALLBACK_APP_VERSION）
+//   FORCE_UPDATE_VERSION  强制更新版本号；未设置或设为 none 表示不强制（默认），
+//                         设为具体版本号时，低于该版本的客户端必须更新
+const FALLBACK_APP_VERSION = '1.2.7';
+const APP_UPDATE_CHANGELOG = [
+  '视觉与交互体验优化',
+  '修复已知问题'
+];
+
+function buildAppUpdate(env) {
+  const norm = (value) => String(value).trim().replace(/^v/i, '');
+  const version = norm(env.APP_UPDATE_VERSION || FALLBACK_APP_VERSION);
+  const rawForce = norm(env.FORCE_UPDATE_VERSION || 'none');
+  const forceUpdateVersion =
+    rawForce && rawForce.toLowerCase() !== 'none' ? rawForce : '';
+  return {
+    version,
+    forceUpdateVersion,
+    downloads: {
+      // Android
+      'android-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${version}-android-arm64.apk`,
+      'android-armv7': `${R2_DOWNLOAD_BASE}/Phantom-${version}-android-armv7.apk`,
+      'android-x64': `${R2_DOWNLOAD_BASE}/Phantom-${version}-android-x64.apk`,
+      android: `${R2_DOWNLOAD_BASE}/Phantom-${version}-android-arm64.apk`,
+      // macOS
+      'macos-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${version}-macos-arm64.dmg`,
+      'macos-x64': `${R2_DOWNLOAD_BASE}/Phantom-${version}-macos-x64.dmg`,
+      macos: `${R2_DOWNLOAD_BASE}/Phantom-${version}-macos-arm64.dmg`,
+      // Windows
+      'windows-x64': `${R2_DOWNLOAD_BASE}/Phantom-${version}-windows-x64.exe`,
+      'windows-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${version}-windows-arm64.exe`,
+      windows: `${R2_DOWNLOAD_BASE}/Phantom-${version}-windows-x64.exe`,
+      // Linux
+      'linux-x64': `${R2_DOWNLOAD_BASE}/Phantom-${version}-linux-x64.deb`,
+      'linux-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${version}-linux-arm64.deb`,
+      linux: `${R2_DOWNLOAD_BASE}/Phantom-${version}-linux-x64.deb`
+    },
+    changelog: APP_UPDATE_CHANGELOG
+  };
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -744,6 +755,7 @@ export default {
       // ========== App 更新检查：版本号匹配检测，按平台+架构返回下载链接 ==========
       // GET /api/app/update?version=1.2.1&platform=android&arch=arm64
       if (path === '/api/app/update' && request.method === 'GET') {
+        const APP_UPDATE = buildAppUpdate(env);
         const version = (url.searchParams.get('version') || '').replace(/^v/i, '');
         const platform = (url.searchParams.get('platform') || '').toLowerCase();
         const arch = (url.searchParams.get('arch') || '').toLowerCase();
