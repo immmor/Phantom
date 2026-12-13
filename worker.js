@@ -647,12 +647,12 @@ function verifySign(method, target, bodyStr, ts, nc, fp) {
 // 优先匹配 platform-arch，找不到时回退到 platform
 // iOS 暂无安装包，不放进下载表
 const R2_DOWNLOAD_BASE = 'https://download.funbua.uk/latest';
-const APP_UPDATE_VERSION = '1.2.6';
+const APP_UPDATE_VERSION = '1.2.7';
 const APP_UPDATE = {
   version: APP_UPDATE_VERSION,
   // 强制更新：设置版本号后，本地版本与之不一致时必须更新，弹窗不可关闭；留空表示不强制
   // 例：forceUpdateVersion: '1.2.2' 表示低于/不等于 1.2.2 的用户必须更新
-  forceUpdateVersion: '1.2.6',
+  forceUpdateVersion: '1.2.7',
   downloads: {
     // Android
     'android-arm64': `${R2_DOWNLOAD_BASE}/Phantom-${APP_UPDATE_VERSION}-android-arm64.apk`,

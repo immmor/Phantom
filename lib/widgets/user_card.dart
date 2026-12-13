@@ -1220,7 +1220,8 @@ class UserCardWidget extends ConsumerWidget {
                       ],
                     ),
                     _buildVipCountdownRow(context, ref, userInfo),
-                    _buildTrafficRow(context, ref, userInfo),
+                    if (userInfo.isVip)
+                      _buildTrafficRow(context, ref, userInfo),
                   ],
                 ),
               ),
@@ -2049,81 +2050,83 @@ class UserCardWidget extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    const Divider(height: 1),
-                    const SizedBox(height: 12),
-                    const _ExtraTrafficSection(),
-                    const SizedBox(height: 8),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _trafficPackOptions.length,
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        mainAxisExtent: 84,
-                      ),
-                      itemBuilder: (context, index) {
-                        final pack = _trafficPackOptions[index];
-                        final primary = context.colorScheme.primary;
-                        return InkWell(
-                          onTap: () => _buyTrafficPack(context, pack),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 8,
-                              horizontal: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: primary.withValues(alpha: 0.25),
+                    if (info.isVip) ...[
+                      const SizedBox(height: 16),
+                      const Divider(height: 1),
+                      const SizedBox(height: 12),
+                      const _ExtraTrafficSection(),
+                      const SizedBox(height: 8),
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _trafficPackOptions.length,
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          mainAxisExtent: 84,
+                        ),
+                        itemBuilder: (context, index) {
+                          final pack = _trafficPackOptions[index];
+                          final primary = context.colorScheme.primary;
+                          return InkWell(
+                            onTap: () => _buyTrafficPack(context, pack),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 4,
                               ),
-                              color: context
-                                  .colorScheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.45),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: primary.withValues(alpha: 0.25),
+                                ),
+                                color: context
+                                    .colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.45),
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    '${pack.gb}GB',
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${pack.days}${appLocalizations.days}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color:
+                                          context.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '¥${pack.price.toStringAsFixed(0)}',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  '${pack.gb}GB',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${pack.days}${appLocalizations.days}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color:
-                                        context.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '¥${pack.price.toStringAsFixed(0)}',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                          );
+                        },
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
-            );
-            },
+            ),
+          );
+          },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, __) => const SizedBox.shrink(),
           );
