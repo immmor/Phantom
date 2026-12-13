@@ -76,15 +76,22 @@ final ValueNotifier<List<_ExtraTrafficPack>> extraTrafficPacks =
 /// 当前计费周期内已用月配额（字节），以服务端 used_quota 为准。
 final syncedUsedQuotaBytes = ValueNotifier<double>(0.0);
 
+/// 服务端下发的下次流量重置时间。
+final trafficResetTime = ValueNotifier<DateTime?>(null);
+
 /// 上次上报成功后本地新增、尚未计入服务端的流量（字节）。
-final unsyncedTrafficBytes = ValueNotifier<double>(0.0);
+/// 分上下行保存，刷新服务端快照时才能把未上报增量补回去。
+final unsyncedTraffic = ValueNotifier<Traffic>(const Traffic());
+
+double get unsyncedTrafficBytes =>
+    (unsyncedTraffic.value.up + unsyncedTraffic.value.down).toDouble();
 
 const double _gbBytes = 1024.0 * 1024.0 * 1024.0;
 
 /// 当前周期已用流量（字节）：月配额已用 + 额外流量包已用 + 本地未上报增量。
 double get cycleTrafficUsed =>
     syncedUsedQuotaBytes.value +
-    unsyncedTrafficBytes.value +
+    unsyncedTrafficBytes +
     extraTrafficPacks.value.fold(
       0.0,
       (sum, pack) => sum + pack.used * _gbBytes,
@@ -99,12 +106,24 @@ double get cycleTrafficLimit =>
       (sum, pack) => sum + pack.gb * _gbBytes,
     );
 
-/// 用服务端下发的周期数据刷新已用配额与额外流量包。
+/// 用服务端下发的周期数据刷新已用配额、上下行快照与额外流量包。
 /// [valid] 为 false 时视为没有有效 VIP，额外流量包全部失效。
 void syncCycleUsage(dynamic data, {required bool valid}) {
   final usedQuota = data is Map ? data['used_quota'] : null;
   if (usedQuota is num) {
     syncedUsedQuotaBytes.value = usedQuota.toDouble() * 1024 * 1024;
+  }
+  if (data is Map && data.containsKey('quota_reset_date')) {
+    trafficResetTime.value = parseServerDate(data['quota_reset_date']?.toString());
+  }
+  final up = data is Map ? data['up_total'] : null;
+  final down = data is Map ? data['down_total'] : null;
+  if (up is num && down is num) {
+    final unsynced = unsyncedTraffic.value;
+    syncedTraffic.value = Traffic(
+      up: up.toDouble() + unsynced.up,
+      down: down.toDouble() + unsynced.down,
+    );
   }
   final rawPacks = data is Map ? data['bonus_packs'] : null;
   final now = DateTime.now();
@@ -114,13 +133,10 @@ void syncCycleUsage(dynamic data, {required bool valid}) {
       if (item is! Map) continue;
       final expire = parseServerDate(item['expire']?.toString());
       if (expire == null || !expire.isAfter(now)) continue;
-      final gb = (item['gb'] as num?)?.toDouble() ?? 0;
-      final used = (item['used'] as num?)?.toDouble() ?? 0;
-      if (gb - used <= 0) continue;
       packs.add(_ExtraTrafficPack(
         id: item['id']?.toString() ?? '',
-        gb: gb,
-        used: used,
+        gb: (item['gb'] as num?)?.toDouble() ?? 0,
+        used: (item['used'] as num?)?.toDouble() ?? 0,
         days: (item['days'] as num?)?.toInt() ?? 0,
         expire: expire,
       ));
@@ -141,7 +157,9 @@ void _resetCycleUsage() {
   extraTrafficExpire.value = null;
   extraTrafficPacks.value = const [];
   syncedUsedQuotaBytes.value = 0;
-  unsyncedTrafficBytes.value = 0;
+  trafficResetTime.value = null;
+  unsyncedTraffic.value = const Traffic();
+  syncedTraffic.value = null;
 }
 
 /// 同步 VIP 额外流量；无有效 VIP 或额度已过期时归零。
@@ -166,14 +184,30 @@ Future<void> refreshExtraTraffic() async {
       queryParameters: {'username': username},
     );
     final data = res.data['data'];
+    // 服务端签到状态为准，写回本地日期，避免换设备/清缓存后本地误显示未签到
+    if (data is Map && data.containsKey('last_checkin')) {
+      final rawCheckIn = data['last_checkin']?.toString();
+      DateTime? serverCheckInDate;
+      if (rawCheckIn != null && rawCheckIn.isNotEmpty) {
+        serverCheckInDate = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawCheckIn)
+            ? DateTime.tryParse(rawCheckIn) // 老格式本身就是本地日期
+            : parseServerDate(rawCheckIn); // 新格式是 UTC 时间戳，转本地
+      }
+      await preferences.setLastCheckInDate(serverCheckInDate);
+      globalState.container?.invalidate(lastCheckInDateProvider);
+    }
     // 服务端以数据库为准下发最新到期时间，写回本地供卡片展示
     final rawExpireDate = data is Map ? data['v_expire_date']?.toString() : null;
     if (rawExpireDate != null && rawExpireDate.isNotEmpty) {
       await preferences.setVExpireDate(rawExpireDate);
     }
+    final quota = data is Map ? data['monthly_quota'] : null;
+    if (quota is num) {
+      await applyMonthlyQuota(quota);
+    }
     // 服务端在 VIP 到期时重置了设备累计基线，本地缓存同步清零，
     // 否则下次上报的差值还是从旧基线算起。
-    if (data is Map && data['traffic_reset'] == true && appController.isAttach) {
+    if (data is Map && data['traffic_reset'] == true) {
       await appController.resetTrafficCounters();
     }
     final valid = data is Map && data['is_vip_valid'] == true;
@@ -203,7 +237,8 @@ Future<void> reloadAccountScopedCache(ProviderContainer container) async {
   syncedTraffic.value = null;
   // 账号已切换，周期用量等下一次上报后由服务端重新下发
   syncedUsedQuotaBytes.value = 0;
-  unsyncedTrafficBytes.value = 0;
+  trafficResetTime.value = null;
+  unsyncedTraffic.value = const Traffic();
   // 登录/切换账号后立即同步一次账号总用量
   await appController.reportTrafficUsage(force: true);
 }
@@ -344,7 +379,8 @@ class _ExtraTrafficSectionState extends State<_ExtraTrafficSection> {
     return ValueListenableBuilder<List<_ExtraTrafficPack>>(
       valueListenable: extraTrafficPacks,
       builder: (context, packs, _) {
-        if (packs.isEmpty) return const SizedBox.shrink();
+        final remainingPacks = packs.where((pack) => pack.remainingGb > 0).toList();
+        if (remainingPacks.isEmpty) return const SizedBox.shrink();
         String fmtGb(double value) => value == value.roundToDouble()
             ? value.toStringAsFixed(0)
             : value.toStringAsFixed(2);
@@ -385,7 +421,7 @@ class _ExtraTrafficSectionState extends State<_ExtraTrafficSection> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ...packs.map((pack) {
+                    ...remainingPacks.map((pack) {
                       final date = pack.expire?.toLocal();
                       final expireText = date == null
                           ? ''
@@ -1035,7 +1071,7 @@ class UserCardWidget extends ConsumerWidget {
         final lastCheckInDateAsync = ref.watch(lastCheckInDateProvider);
         final DateTime? lastCheckInDate = lastCheckInDateAsync.value;
         final isTodayChecked = lastCheckInDate != null && _isToday(lastCheckInDate);
-        
+
         return Column(
           children: [
             SizedBox(
@@ -1048,30 +1084,31 @@ class UserCardWidget extends ConsumerWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      context.colorScheme.surfaceContainerHighest,
-                      context.colorScheme.surfaceContainer,
-                    ],
+                    colors: userInfo.isVip
+                        ? [
+                            const Color(0xFFFFF8E6),
+                            const Color(0xFFFFFFFF),
+                            const Color(0xFFF6EFDA),
+                          ]
+                        : [
+                            context.colorScheme.surfaceContainerHighest,
+                            context.colorScheme.surfaceContainer,
+                          ],
                   ),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: context.colorScheme.outline.withOpacity(0.18),
+                    color: userInfo.isVip
+                        ? _gold.withOpacity(0.38)
+                        : context.colorScheme.outline.withOpacity(0.18),
                     width: 1.5,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                      spreadRadius: 0,
-                    ),
-                  ],
                 ),
                 child: StaggeredCard(
                   mainAxisAlignment: MainAxisAlignment.center,
                   gap: 14,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Column(
@@ -1093,6 +1130,7 @@ class UserCardWidget extends ConsumerWidget {
                                           ),
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   TapScale(
                                     onTap: () =>
                                         _showVipBottomSheet(context, userInfo),
@@ -1122,6 +1160,15 @@ class UserCardWidget extends ConsumerWidget {
                                                     .colorScheme.outline
                                                     .withOpacity(0.3),
                                               ),
+                                        boxShadow: userInfo.isVip
+                                            ? [
+                                                BoxShadow(
+                                                  color: _gold.withOpacity(0.35),
+                                                  blurRadius: 12,
+                                                  offset: const Offset(0, 3),
+                                                ),
+                                              ]
+                                            : null,
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -1154,7 +1201,7 @@ class UserCardWidget extends ConsumerWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 6),
                               Row(
                                 children: [
                                   _buildSupportButton(
@@ -1172,8 +1219,8 @@ class UserCardWidget extends ConsumerWidget {
                         ),
                       ],
                     ),
-                    _buildTrafficRow(context, ref, userInfo),
                     _buildVipCountdownRow(context, ref, userInfo),
+                    _buildTrafficRow(context, ref, userInfo),
                   ],
                 ),
               ),
@@ -1532,120 +1579,292 @@ class UserCardWidget extends ConsumerWidget {
     );
   }
 
-  static Widget _buildTrafficRow(BuildContext context, WidgetRef ref, PhantomUserInfo userInfo) {
+  static Widget _buildTrafficRow(
+    BuildContext context,
+    WidgetRef ref,
+    PhantomUserInfo userInfo,
+  ) {
     return AnimatedBuilder(
       animation: Listenable.merge([
         monthlyQuotaBytes,
         syncedTraffic,
         syncedUsedQuotaBytes,
-        unsyncedTrafficBytes,
+        trafficResetTime,
+        unsyncedTraffic,
         extraTrafficPacks,
       ]),
       builder: (context, child) => Consumer(
         builder: (context, ref, child) {
-          // 流量增量累加与限额判断已移到 controller.updateTraffic 数据层，
-          // 这里只做展示，避免卡片未挂载时流量漏记
           final cachedTraffic = ref.watch(cachedTrafficProvider);
           final synced = syncedTraffic.value;
           final up = synced?.up ?? cachedTraffic.up;
           final down = synced?.down ?? cachedTraffic.down;
-          // 限额展示与判断统一使用周期口径，避免累计值跨周期误判
-          final usedBytes = cycleTrafficUsed;
+          final usedBytes = up + down;
           final maxBytes = cycleTrafficLimit;
           final progress =
               maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
-          return Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.blue.withOpacity(0.25),
-                      Colors.indigo.withOpacity(0.25),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(Icons.data_saver_off,
-                    color: Colors.blue.shade700, size: 22),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          appLocalizations.traffic,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                color: context.colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                        Icon(
-                          Icons.arrow_upward,
-                          size: 12,
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                        Text(
-                          up.traffic.show,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                color: context.colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                        Icon(
-                          Icons.arrow_downward,
-                          size: 12,
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                        Text(
-                          down.traffic.show,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                color: context.colorScheme.onSurfaceVariant,
-                              ),
-                        ),
+          final percent = (progress * 100).toStringAsFixed(1);
+          final accent =
+              userInfo.isVip ? _goldDark : context.colorScheme.primary;
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(
+                colors: userInfo.isVip
+                    ? [
+                        _gold.withOpacity(0.12),
+                        _gold.withOpacity(0.04),
+                      ]
+                    : [
+                        context.colorScheme.primary.withOpacity(0.10),
+                        Colors.indigo.withOpacity(0.05),
                       ],
+              ),
+              border: Border.all(
+                color: userInfo.isVip
+                    ? _gold.withOpacity(0.30)
+                    : context.colorScheme.primary.withOpacity(0.12),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.data_saver_off,
+                      size: 18,
+                      color: accent,
                     ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 8,
-                        backgroundColor: Colors.blue.withOpacity(0.2),
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
+                    const SizedBox(width: 8),
                     Text(
-                      '${usedBytes.traffic.show} / ${maxBytes.traffic.show} (${(progress * 100).toStringAsFixed(1)}%)',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.colorScheme.onSurfaceVariant,
+                      appLocalizations.traffic,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w600,
                           ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accent.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '$percent%',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              _buildRenewalButton(context, ref, userInfo),
-            ],
+                const SizedBox(height: 10),
+                Text(
+                  '${usedBytes.traffic.show} / ${maxBytes.traffic.show}',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 8,
+                    backgroundColor: accent.withOpacity(0.12),
+                    valueColor: AlwaysStoppedAnimation<Color>(accent),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildTrafficChip(
+                        context,
+                        Icons.arrow_upward,
+                        appLocalizations.uploadTraffic,
+                        up.traffic.show,
+                        accent,
+                        vip: userInfo.isVip,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildTrafficChip(
+                        context,
+                        Icons.arrow_downward,
+                        appLocalizations.downloadTraffic,
+                        down.traffic.show,
+                        accent,
+                        vip: userInfo.isVip,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ValueListenableBuilder<DateTime?>(
+                  valueListenable: trafficResetTime,
+                  builder: (context, resetAt, _) {
+                    final resetText = resetAt == null
+                        ? '--'
+                        : '${resetAt.year}-${resetAt.month.toString().padLeft(2, '0')}-${resetAt.day.toString().padLeft(2, '0')} '
+                            '${resetAt.hour.toString().padLeft(2, '0')}:${resetAt.minute.toString().padLeft(2, '0')}';
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: userInfo.isVip
+                            ? _gold.withOpacity(0.08)
+                            : context.colorScheme.surface.withOpacity(0.55),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: userInfo.isVip
+                              ? _gold.withOpacity(0.20)
+                              : context.colorScheme.outline.withOpacity(0.12),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.autorenew,
+                            size: 14,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            appLocalizations.trafficResetTime,
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                  color: userInfo.isVip
+                                      ? _goldDark
+                                      : context.colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            resetText,
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                  color: accent,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           );
         },
       ),
+    );
+  }
+
+  static Widget _buildTrafficChip(
+    BuildContext context,
+    IconData icon,
+    String label,
+    String value,
+    Color accent, {
+    required bool vip,
+  }) {
+    final labelStyle =
+        Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: vip ? _goldDark : context.colorScheme.onSurfaceVariant,
+            ) ??
+        const TextStyle();
+    final valueStyle =
+        Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: vip ? _goldDark : null,
+              fontWeight: FontWeight.w700,
+            ) ??
+        const TextStyle(fontWeight: FontWeight.w700);
+    const iconSize = 14.0;
+    const gap = 8.0;
+    const horizontalPadding = 20.0;
+
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        maxLines: 1,
+        textDirection: Directionality.of(context),
+      )..layout();
+      return painter.width;
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final requiredWidth = horizontalPadding +
+            iconSize +
+            gap +
+            measure(label, labelStyle) +
+            gap +
+            measure(value, valueStyle) +
+            8;
+        final showLabel = constraints.maxWidth >= requiredWidth;
+        return Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 8,
+          ),
+          decoration: BoxDecoration(
+            color: vip
+                ? _gold.withOpacity(0.08)
+                : context.colorScheme.surface.withOpacity(0.55),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: vip
+                  ? _gold.withOpacity(0.20)
+                  : context.colorScheme.outline.withOpacity(0.12),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: iconSize, color: accent),
+              const SizedBox(width: gap),
+              if (showLabel) ...[
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: labelStyle,
+                  ),
+                ),
+                const SizedBox(width: gap),
+              ],
+              if (showLabel)
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: valueStyle,
+                )
+              else
+                Expanded(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: valueStyle,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1944,46 +2163,63 @@ class _VipCountdownState extends ConsumerState<_VipCountdown> {
         final hours = remaining.inHours % 24;
         final minutes = remaining.inMinutes % 60;
         final seconds = remaining.inSeconds % 60;
-        return Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.green.withOpacity(0.25),
-                    Colors.teal.withOpacity(0.25),
+        final accent = userInfo.isVip ? _gold : context.colorScheme.primary;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              colors: [
+                accent.withOpacity(0.14),
+                accent.withOpacity(0.04),
+              ],
+            ),
+            border: Border.all(color: accent.withOpacity(0.24)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      accent.withOpacity(0.32),
+                      accent.withOpacity(0.16),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.timer, color: accent, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      appLocalizations.vipRemaining,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: userInfo.isVip
+                                ? _goldDark
+                                : context.colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$days${appLocalizations.days} ${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: accent,
+                          ),
+                    ),
                   ],
                 ),
-                borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.timer, color: Colors.green.shade700, size: 22),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    appLocalizations.vipRemaining,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '$days${appLocalizations.days} ${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            UserCardWidget._buildRenewalButton(context, ref, userInfo),
-          ],
+              const SizedBox(width: 8),
+              UserCardWidget._buildRenewalButton(context, ref, userInfo),
+            ],
+          ),
         );
       },
     );

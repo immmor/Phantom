@@ -17,8 +17,8 @@ const _extra = <String, List<String>>{
   'clearCacheDesc': ['清除缓存不会删除您的配置和账户数据。', 'Clearing the cache will not delete your configuration or account data.', 'キャッシュを消去しても設定やアカウントデータは削除されません。', 'Очистка кэша не удалит ваши настройки или данные аккаунта.', '캐시를 지워도 설정이나 계정 데이터는 삭제되지 않습니다.', 'Borrar la caché no eliminará su configuración ni los datos de la cuenta.', 'Xóa bộ nhớ đệm sẽ không xóa cấu hình hoặc dữ liệu tài khoản của bạn.', 'مسح الذاكرة المؤقتة لن يحذف إعداداتك أو بيانات حسابك.'],
   'confirmClear': ['确定清除', 'Clear', '消去する', 'Очистить', '지우기', 'Borrar', 'Xóa', 'مسح'],
   'cacheCleared': ['缓存已清除', 'Cache cleared', 'キャッシュを消去しました', 'Кэш очищен', '캐시를 지웠습니다', 'Caché borrada', 'Đã xóa bộ nhớ đệm', 'تم مسح الذاكرة المؤقتة'],
-  'uploadTraffic': ['累计上传流量', 'Total uploaded', '累計アップロード', 'Всего загружено', '누적 업로드', 'Total subido', 'Tổng đã tải lên', 'إجمالي الرفع'],
-  'downloadTraffic': ['累计下载流量', 'Total downloaded', '累計ダウンロード', 'Всего скачано', '누적 다운로드', 'Total descargado', 'Tổng đã tải xuống', 'إجمالي التنزيل'],
+  'uploadTraffic': ['上传', 'Upload', 'アップロード', 'Загрузка', '업로드', 'Subir', 'Tải lên', 'رفع'],
+  'downloadTraffic': ['下载', 'Download', 'ダウンロード', 'Скачивание', '다운로드', 'Descargar', 'Tải xuống', 'تنزيل'],
   'totalTraffic': ['总流量', 'Total traffic', '総トラフィック', 'Общий трафик', '총 트래픽', 'Tráfico total', 'Tổng lưu lượng', 'إجمالي البيانات'],
   'lastLoginTime': ['上次登录时间', 'Last login', '最終ログイン', 'Последний вход', '마지막 로그인', 'Último inicio de sesión', 'Lần đăng nhập trước', 'آخر تسجيل دخول'],
   'lastCheckInTime': ['上次签到时间', 'Last check-in', '最終チェックイン', 'Последняя отметка', '마지막 체크인', 'Último check-in', 'Lần điểm danh trước', 'آخر تسجيل حضور'],
@@ -178,6 +178,7 @@ const _extra = <String, List<String>>{
 
   // 流量包
   'trafficPack': ['流量包', 'Traffic packs', '流量パック', 'Пакеты трафика', '트래픽 패키지', 'Paquetes de tráfico', 'Gói lưu lượng', 'حزم البيانات'],
+  'trafficResetTime': ['流量重置', 'Traffic reset', 'トラフィックリセット', 'Сброс трафика', '트래픽 초기화', 'Reinicio de tráfico', 'Đặt lại lưu lượng', 'إعادة تعيين البيانات'],
   'days': ['天', ' days', '日', ' дн.', '일', ' días', ' ngày', ' يوم'],
   'buyTrafficConfirm': ['确定购买 {name}，¥{price} 吗？', 'Buy {name} for ¥{price}?', '{name} を¥{price}で購入しますか？', 'Купить {name} за ¥{price}?', '{name}을(를) ¥{price}에 구매하시겠습니까?', '¿Comprar {name} por ¥{price}?', 'Mua {name} với ¥{price}?', 'هل تريد شراء {name} مقابل ¥{price}؟'],
   'trafficPackExpiryNote': ['流量包到期时间不超过 VIP', 'Traffic pack expiry will not exceed VIP validity', '流量パックの有効期限はVIPを超えません', 'Срок действия пакета трафика не превышает срок действия VIP', '트래픽 패키지 만료는 VIP 기간을 넘지 않습니다', 'La caducidad del paquete no supera la validez de VIP', 'Hạn gói lưu lượng không vượt quá thời hạn VIP', 'تنتهي صلاحية حزمة البيانات قبل أو مع انتهاء VIP'],
@@ -260,6 +261,7 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get noMessages => _tr('noMessages');
   String get loadFailed => _tr('loadFailed');
   String get traffic => _tr('traffic');
+  String get trafficResetTime => _tr('trafficResetTime');
   String get renew => _tr('renew');
   String get vipMember => _tr('vipMember');
   String get normalUser => _tr('normalUser');

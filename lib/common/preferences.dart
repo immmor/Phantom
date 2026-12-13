@@ -140,12 +140,14 @@ class Preferences {
     return timestamp != null ? DateTime.fromMillisecondsSinceEpoch(timestamp) : null;
   }
 
-  Future<void> setLastCheckInDate(DateTime date) async {
+  Future<void> setLastCheckInDate(DateTime? date) async {
     final preferences = await sharedPreferencesCompleter.future;
-    await preferences?.setInt(
-      await _accountKey('lastCheckInDate'),
-      date.millisecondsSinceEpoch,
-    );
+    final key = await _accountKey('lastCheckInDate');
+    if (date == null) {
+      await preferences?.remove(key);
+    } else {
+      await preferences?.setInt(key, date.millisecondsSinceEpoch);
+    }
   }
 
   Future<String?> getVToken() async {

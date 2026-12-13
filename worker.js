@@ -790,22 +790,37 @@ export default {
           return resJson({ code: 401, msg: '登录态无效' }, 401);
         }
         const dev = await DB.prepare(
-          'SELECT up_total, down_total FROM traffic_devices WHERE device_id = ? AND username = ?'
+          'SELECT up_total, down_total, updated_at FROM traffic_devices WHERE device_id = ? AND username = ?'
         ).bind(deviceId, username).first();
-        const delta = Math.max(0, up - (Number(dev?.up_total) || 0)) +
-          Math.max(0, down - (Number(dev?.down_total) || 0));
         const now = new Date();
         let resetAt = user.quota_reset_date
           ? new Date(user.quota_reset_date.replace(' ', 'T') + 'Z')
           : null;
         let usedQuota = Number(user.used_quota) || 0;
-        if (!resetAt || resetAt <= now) {
+        const cycleReset = !resetAt || resetAt <= now;
+        if (cycleReset) {
           usedQuota = 0;
           resetAt = new Date(Date.UTC(
             now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(),
             now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds()
           ));
         }
+        // quota_reset_date 存的是下次重置时间，回退一个月即本周期起点。
+        const cycleStart = new Date(resetAt);
+        cycleStart.setUTCMonth(cycleStart.getUTCMonth() - 1);
+        const deviceUpdatedAt = dev?.updated_at
+          ? new Date(String(dev.updated_at).replace(' ', 'T') + 'Z')
+          : null;
+        // 其他设备可能在周期切换后仍上报旧累计；首次上报只确认重置，不计费。
+        const deviceNeedsCycleAck =
+          !cycleReset &&
+          deviceUpdatedAt instanceof Date &&
+          !Number.isNaN(deviceUpdatedAt.getTime()) &&
+          deviceUpdatedAt < cycleStart;
+        const delta = deviceNeedsCycleAck
+          ? 0
+          : Math.max(0, up - (Number(dev?.up_total) || 0)) +
+            Math.max(0, down - (Number(dev?.down_total) || 0));
 
         // 先扣月配额，溢出部分再按到期时间从早到晚扣流量包
         let remainingMb = delta / (1024 * 1024);
@@ -822,11 +837,33 @@ export default {
           'SELECT id, gb, used, days, price, expire, created_at FROM traffic_packs WHERE username = ? AND expire > ? ORDER BY expire ASC, created_at ASC'
         ).bind(username, nowStr).all()).results || []).filter(isAddTrafficPack);
 
-        const batch = [
-          DB.prepare(
-            'INSERT INTO traffic_devices (device_id, username, device_name, up_total, down_total, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET username = excluded.username, device_name = excluded.device_name, up_total = MAX(up_total, excluded.up_total), down_total = MAX(down_total, excluded.down_total), updated_at = excluded.updated_at'
-          ).bind(deviceId, username, deviceName, up, down, nowStr),
-        ];
+        const batch = [];
+        if (cycleReset) {
+          // 新周期从 0 重新累计：当前设备写 0，其余设备也归零但保留旧 updated_at，
+          // 作为“未确认重置”的标记，等它们上报时只确认不计费。
+          batch.push(
+            DB.prepare(
+              'INSERT INTO traffic_devices (device_id, username, device_name, up_total, down_total, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET username = excluded.username, device_name = excluded.device_name, up_total = 0, down_total = 0, updated_at = excluded.updated_at'
+            ).bind(deviceId, username, deviceName, 0, 0, nowStr),
+          );
+          batch.push(
+            DB.prepare(
+              'UPDATE traffic_devices SET up_total = 0, down_total = 0 WHERE username = ? AND device_id <> ?'
+            ).bind(username, deviceId),
+          );
+        } else if (deviceNeedsCycleAck) {
+          batch.push(
+            DB.prepare(
+              'UPDATE traffic_devices SET up_total = 0, down_total = 0, updated_at = ? WHERE username = ? AND device_id = ?'
+            ).bind(nowStr, username, deviceId),
+          );
+        } else {
+          batch.push(
+            DB.prepare(
+              'INSERT INTO traffic_devices (device_id, username, device_name, up_total, down_total, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(device_id) DO UPDATE SET username = excluded.username, device_name = excluded.device_name, up_total = MAX(up_total, excluded.up_total), down_total = MAX(down_total, excluded.down_total), updated_at = excluded.updated_at'
+            ).bind(deviceId, username, deviceName, up, down, nowStr),
+          );
+        }
         for (const pack of packRows) {
           if (packDeltaGb <= 0) break;
           const packGb = Number(pack.gb) || 0;
@@ -871,7 +908,8 @@ export default {
             })),
             up_total: sums?.up || 0,
             down_total: sums?.down || 0,
-            quota_reset_date: resetStr
+            quota_reset_date: resetStr,
+            traffic_reset: cycleReset || deviceNeedsCycleAck
           }
         });
       }
@@ -1631,7 +1669,7 @@ export default {
         let result;
         try {
           result = await DB
-            .prepare('INSERT INTO user (username, password, balance, v_expire_date, learn_vip_expire_date, monthly_quota, max_devices, used_quota, quota_reset_date, invite_code, v_token, v_link_clash, v_link_v2ray, price_plan, survey, security_answer, fetch_link, source, site, trusted, auto_rewn, vorders, web3_address, card_number) VALUES (?, ?, ?, NULL, NULL, 153600, 3, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)')
+            .prepare('INSERT INTO user (username, password, balance, v_expire_date, learn_vip_expire_date, monthly_quota, max_devices, used_quota, quota_reset_date, invite_code, v_token, v_link_clash, v_link_v2ray, price_plan, survey, security_answer, fetch_link, source, site, trusted, auto_rewn, vorders, web3_address, card_number) VALUES (?, ?, ?, NULL, NULL, 153600, 3, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)')
             .bind(username, password, finalBalance, new Date().toISOString().slice(0, 19).replace('T', ' '), userInviteCode, '', '', '', pricePlanStr, '{}', securityAnswer || '', '[]', source || '', site || '', notTrustedValue, '[]', web3AddressLower || '', newCardNumber)
             .run();
         } catch (e) {
@@ -2839,7 +2877,7 @@ export default {
           if (!username) return resJson({ code: 400, msg: '缺少username参数' }, 400);
 
           let user = await DB
-            .prepare('SELECT username, v_expire_date, v_token, v_link_clash, v_link_v2ray, auto_rewn, balance, price_plan, monthly_quota, used_quota, quota_reset_date, bonus_quota_monthly, bonus_expire_monthly, bonus_quota_annual, bonus_expire_annual, max_devices FROM user WHERE username = ?')
+            .prepare('SELECT username, v_expire_date, v_token, v_link_clash, v_link_v2ray, auto_rewn, balance, price_plan, monthly_quota, used_quota, quota_reset_date, bonus_quota_monthly, bonus_expire_monthly, bonus_quota_annual, bonus_expire_annual, max_devices, last_checkin FROM user WHERE username = ?')
             .bind(username)
             .first();
 
@@ -2873,6 +2911,10 @@ export default {
             }
           }
 
+          const trafficSums = await DB.prepare(
+            'SELECT COALESCE(SUM(up_total), 0) AS up, COALESCE(SUM(down_total), 0) AS down FROM traffic_devices WHERE username = ?'
+          ).bind(username).first();
+
           const packsResult = await DB.prepare(
             'SELECT id, gb, used, days, price, expire, created_at FROM traffic_packs WHERE username = ? AND expire > ? ORDER BY expire ASC, created_at ASC'
           ).bind(username, nowStr).all();
@@ -2903,9 +2945,12 @@ export default {
               bonus_used_gb: bonusUsedGb,
               bonus_remaining_gb: bonusRemainingGb,
               bonus_packs: bonusPacks,
+              up_total: trafficSums?.up || 0,
+              down_total: trafficSums?.down || 0,
               is_vip_valid: isVipValid, days_remaining: daysRemaining, auto_renew: !!user.auto_rewn,
               max_devices: Number(user.max_devices) || 3,
-              traffic_reset: trafficReset
+              traffic_reset: trafficReset,
+              last_checkin: user.last_checkin || null
             }
           });
         } catch (err) {

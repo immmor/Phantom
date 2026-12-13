@@ -1251,7 +1251,7 @@ extension CommonControllerExt on AppController {
     _ref.read(trafficsProvider.notifier).clear();
     _ref.read(totalTrafficProvider.notifier).value = Traffic();
     syncedTraffic.value = null;
-    unsyncedTrafficBytes.value = 0;
+    unsyncedTraffic.value = const Traffic();
     await preferences.setCachedTotalUpTraffic(null);
     await preferences.setCachedTotalDownTraffic(null);
     await _ref.read(cachedTrafficProvider.notifier).reload();
@@ -1288,7 +1288,11 @@ extension CommonControllerExt on AppController {
             .read(cachedTrafficProvider.notifier)
             .addTraffic(Traffic(up: deltaUp, down: deltaDown));
         // 本地新增但尚未上报的流量，参与周期限额的实时判断
-        unsyncedTrafficBytes.value += deltaUp + deltaDown;
+        final unsynced = unsyncedTraffic.value;
+        unsyncedTraffic.value = Traffic(
+          up: unsynced.up + deltaUp,
+          down: unsynced.down + deltaDown,
+        );
         // 服务端快照 + 本次尚未上报的增量，保证卡片实时
         final synced = syncedTraffic.value;
         if (synced != null) {
@@ -1350,7 +1354,7 @@ extension CommonControllerExt on AppController {
     _lastTrafficReportAt = now;
     if (data == null) return false;
     // 服务端已计入本次上报，本地未上报增量清零，并以服务端周期用量为基准
-    unsyncedTrafficBytes.value = 0;
+    unsyncedTraffic.value = const Traffic();
     final expireDate = parseServerDate(await preferences.getVExpireDate());
     syncCycleUsage(
       data,
