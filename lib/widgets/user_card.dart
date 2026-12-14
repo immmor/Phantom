@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -15,6 +16,7 @@ import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/webview_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 final checkInBonusTraffic = ValueNotifier<double>(0.0);
@@ -520,6 +522,31 @@ final userMessagesProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
 });
 
 bool _isMessageRead(dynamic isRead) => isRead == true || isRead == 1 || isRead == '1';
+
+/// 后端通知可能是 8 语言 JSON，也可能是纯文本。
+/// 解析出当前语言文案，取不到时回退中文，仍失败则原样显示。
+String _displayMessageContent(String raw) {
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return raw;
+    final locale = Intl.defaultLocale ?? '';
+    final key = switch (locale.split('_').first) {
+      'en' => 'en',
+      'ja' => 'jp',
+      'ko' => 'kr',
+      'ru' => 'ru',
+      'es' => 'es',
+      'vi' => 'vi',
+      'ar' => 'ar',
+      _ => 'cn',
+    };
+    final current = decoded[key];
+    if (current is String && current.isNotEmpty) return current;
+    final fallback = decoded['cn'];
+    if (fallback is String && fallback.isNotEmpty) return fallback;
+  } catch (_) {}
+  return raw;
+}
 
 /// 标记消息已读：传 messageId 只标记单条，否则标记该用户全部未读。
 Future<bool> markUserMessagesRead(WidgetRef ref, {Object? messageId}) async {
@@ -1536,7 +1563,7 @@ class UserCardWidget extends ConsumerWidget {
                       separatorBuilder: (_, __) => const Divider(),
                       itemBuilder: (_, index) {
                         final msg = messages[index];
-                        final content = msg['content'] as String? ?? '';
+                        final content = _displayMessageContent(msg['content'] as String? ?? '');
                         final createdAt = msg['created_at'] as String? ?? '';
                         final unread = !_isMessageRead(msg['is_read']);
 
