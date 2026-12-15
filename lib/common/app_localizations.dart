@@ -56,6 +56,9 @@ const _extra = <String, List<String>>{
   'traffic': ['流量', 'Traffic', 'トラフィック', 'Трафик', '트래픽', 'Tráfico', 'Lưu lượng', 'البيانات'],
   'renew': ['续费', 'Renew', '更新', 'Продлить', '갱신', 'Renovar', 'Gia hạn', 'تجديد'],
   'vipMember': ['VIP 会员', 'VIP member', 'VIP会員', 'VIP-участник', 'VIP 회원', 'Miembro VIP', 'Thành viên VIP', 'عضو VIP'],
+  'autoRenew': ['自动续费', 'Auto-renew', '自動更新', 'Автопродление', '자동 갱신', 'Renovación automática', 'Gia hạn tự động', 'التجديد التلقائي'],
+  'autoRenewEnabled': ['已开启', 'On', 'オン', 'Включено', '켜짐', 'Activada', 'Đã bật', 'مفعّل'],
+  'autoRenewDisabled': ['已关闭', 'Off', 'オフ', 'Выключено', '꺼짐', 'Desactivada', 'Đã tắt', 'معطّل'],
   'normalUser': ['普通用户', 'Standard user', '一般ユーザー', 'Обычный пользователь', '일반 사용자', 'Usuario estándar', 'Người dùng thường', 'مستخدم عادي'],
   'balance': ['余额', 'Balance', '残高', 'Баланс', '잔액', 'Saldo', 'Số dư', 'الرصيد'],
   'vipRemaining': ['VIP 剩余', 'VIP remaining', 'VIP残り', 'Остаток VIP', 'VIP 남은 기간', 'VIP restante', 'VIP còn lại', 'المتبقي من VIP'],
@@ -264,6 +267,9 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get trafficResetTime => _tr('trafficResetTime');
   String get renew => _tr('renew');
   String get vipMember => _tr('vipMember');
+  String get autoRenew => _tr('autoRenew');
+  String get autoRenewEnabled => _tr('autoRenewEnabled');
+  String get autoRenewDisabled => _tr('autoRenewDisabled');
   String get normalUser => _tr('normalUser');
   String get balanceText => _tr('balance');
   String get vipRemaining => _tr('vipRemaining');

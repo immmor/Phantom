@@ -65,6 +65,9 @@ class _ExtraTrafficPack {
   }
 }
 
+/// VIP 自动续费开关，由 /api/vip-status 的 auto_renew 同步。
+final autoRenewEnabled = ValueNotifier<bool>(false);
+
 /// VIP 额外流量（字节），由 /api/vip-status 的逐包剩余量同步。
 final extraTrafficBytes = ValueNotifier<double>(0.0);
 
@@ -155,6 +158,7 @@ void syncCycleUsage(dynamic data, {required bool valid}) {
 
 /// 没有登录账号时清空周期用量缓存。
 void _resetCycleUsage() {
+  autoRenewEnabled.value = false;
   extraTrafficBytes.value = 0;
   extraTrafficExpire.value = null;
   extraTrafficPacks.value = const [];
@@ -186,6 +190,10 @@ Future<void> refreshExtraTraffic() async {
       queryParameters: {'username': username},
     );
     final data = res.data['data'];
+    // 服务端自动续费开关为准，VIP 弹窗里的按钮直接反映该状态
+    if (data is Map && data.containsKey('auto_renew')) {
+      autoRenewEnabled.value = data['auto_renew'] == true;
+    }
     // 服务端签到状态为准，写回本地日期，避免换设备/清缓存后本地误显示未签到
     if (data is Map && data.containsKey('last_checkin')) {
       final rawCheckIn = data['last_checkin']?.toString();
@@ -671,6 +679,40 @@ Future<String?> renewVip(int duration) async {
   }
 }
 
+/// 切换 VIP 自动续费开关，成功后以服务端返回值为准更新本地状态。
+Future<String?> toggleAutoRenew({required bool enabled}) async {
+  final username = await preferences.getUsername();
+  if (username == null) return appLocalizations.userNotLoggedIn;
+  try {
+    final dio = Dio()
+      ..httpClientAdapter = IOHttpClientAdapter(
+        createHttpClient: () {
+          final client = HttpClient();
+          client.findProxy = (uri) => 'DIRECT';
+          client.badCertificateCallback = (_, host, cert) => true;
+          return client;
+        },
+      );
+    final res = await dio.put(
+      'https://api.funbua.uk/api/toggle-auto-renew',
+      data: {'username': username, 'enabled': enabled},
+    );
+    if (res.data['code'] == 200) {
+      final data = res.data['data'];
+      autoRenewEnabled.value =
+          data is Map && data.containsKey('auto_renew')
+              ? data['auto_renew'] == true
+              : enabled;
+      return null;
+    }
+    return res.data['msg'] ?? appLocalizations.renewFailed;
+  } on DioException catch (e) {
+    return _renewErrorMessage(e) ?? appLocalizations.networkError;
+  } catch (e) {
+    return appLocalizations.networkError;
+  }
+}
+
 /// 增加 VIP 额外流量：扣余额、写入独立流量包，成功后同步余额与额度。
 Future<String?> buyAddTraffic({
   required double gb,
@@ -816,6 +858,70 @@ Future<void> openPayPage(BuildContext context) async {
     return;
   }
   launchUrl(Uri.parse(payUrl));
+}
+
+class _AutoRenewButton extends StatefulWidget {
+  const _AutoRenewButton();
+
+  @override
+  State<_AutoRenewButton> createState() => _AutoRenewButtonState();
+}
+
+class _AutoRenewButtonState extends State<_AutoRenewButton> {
+  bool _loading = false;
+
+  Future<void> _toggle(bool enabled) async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    final error = await toggleAutoRenew(enabled: enabled);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ??
+              '${appLocalizations.autoRenew}: ${enabled ? appLocalizations.autoRenewEnabled : appLocalizations.autoRenewDisabled}',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: autoRenewEnabled,
+      builder: (context, enabled, _) {
+        final primary = context.colorScheme.primary;
+        return OutlinedButton.icon(
+          onPressed: _loading ? null : () => _toggle(!enabled),
+          icon: _loading
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(
+                  enabled ? Icons.autorenew : Icons.autorenew_outlined,
+                  size: 16,
+                ),
+          label: Text(
+            '${appLocalizations.autoRenew}: ${enabled ? appLocalizations.autoRenewEnabled : appLocalizations.autoRenewDisabled}',
+            style: const TextStyle(fontSize: 12),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: enabled ? Colors.green : primary,
+            side: BorderSide(
+              color: enabled ? Colors.green : primary.withValues(alpha: 0.35),
+            ),
+            backgroundColor: enabled
+                ? Colors.green.withValues(alpha: 0.08)
+                : null,
+            minimumSize: const Size(0, 44),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class RenewButton extends ConsumerWidget {
@@ -1974,8 +2080,9 @@ class UserCardWidget extends ConsumerWidget {
   }
 
   static void _showVipBottomSheet(BuildContext context, PhantomUserInfo userInfo) {
-    // 打开弹窗时静默刷新余额，成功后弹窗内会自动显示新值
+    // 打开弹窗时静默刷新余额和自动续费状态，成功后弹窗内会自动显示新值
     refreshUserBalance();
+    refreshExtraTraffic();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -2077,6 +2184,8 @@ class UserCardWidget extends ConsumerWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    const _AutoRenewButton(),
                     if (info.isVip) ...[
                       const SizedBox(height: 16),
                       const Divider(height: 1),
