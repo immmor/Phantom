@@ -10,7 +10,8 @@ import 'package:fl_clash/widgets/dialog.dart';
 import 'package:fl_clash/widgets/user_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:path/path.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'common/common.dart';
 import 'database/database.dart';
@@ -26,6 +27,7 @@ class AppController {
   bool _vipExpiredDisconnected = false;
   bool _isRefAttached = false;
   bool _isCheckingFreeExpiry = false;
+  bool _isDownloadingUpdate = false;
   String? _freeExpiryHandledDay;
   DateTime? _lastFreeExpiryAttemptAt;
   DateTime? _lastTrafficReportAt;
@@ -142,6 +144,126 @@ extension InitControllerExt on AppController {
     checkUpdateResultHandle(data: res);
   }
 
+  OverlayEntry _showDownloadRing(ValueNotifier<double?> progress) {
+    final entry = OverlayEntry(
+      builder: (_) => Positioned(
+        right: 24,
+        bottom: 72,
+        child: IgnorePointer(
+          child: ValueListenableBuilder<double?>(
+            valueListenable: progress,
+            builder: (_, value, __) => Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Theme.of(_context).colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.9),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CircularProgressIndicator(value: value, strokeWidth: 3),
+                    Text(
+                      value == null ? '' : '${(value * 100).round()}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Theme.of(_context).colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Overlay.of(_context).insert(entry);
+    return entry;
+  }
+
+  Future<void> _openInstaller(String path) async {
+    if (Platform.isAndroid) {
+      final success = await app?.installApk(path) ?? false;
+      if (!success) {
+        ScaffoldMessenger.of(_context).showSnackBar(
+          SnackBar(content: Text('无法打开安装包：$path')),
+        );
+      }
+      return;
+    }
+    if (Platform.isMacOS) {
+      await Process.run('open', [path]);
+    } else if (Platform.isWindows) {
+      await Process.run('start', ['', path], runInShell: true);
+    } else if (Platform.isLinux) {
+      await Process.run('xdg-open', [path]);
+    } else {
+      ScaffoldMessenger.of(_context).showSnackBar(
+        SnackBar(content: Text('请手动打开：$path')),
+      );
+    }
+  }
+
+  Future<void> _downloadUpdate(String url) async {
+    if (_isDownloadingUpdate) return;
+    _isDownloadingUpdate = true;
+    final messenger = ScaffoldMessenger.of(_context);
+    final progress = ValueNotifier<double?>(0);
+    final ring = _showDownloadRing(progress);
+    try {
+      final fileName = Uri.parse(url).pathSegments.last;
+      final externalDir = Platform.isAndroid
+          ? await getExternalStorageDirectory()
+          : null;
+      final savePath = join(externalDir?.path ?? await appPath.homeDirPath, fileName);
+      final downloaded = File(savePath);
+      if (!downloaded.existsSync() || downloaded.lengthSync() == 0) {
+        final tempPath = '$savePath.part';
+        await request.dio.download(
+          url,
+          tempPath,
+          onReceiveProgress: (received, total) {
+            if (total > 0) progress.value = received / total;
+          },
+        );
+        await File(tempPath).rename(savePath);
+      }
+      ring.remove();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Expanded(child: Text('下载完成：$savePath', maxLines: 2)),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: () => messenger.hideCurrentSnackBar(),
+                child: const Text('稍后'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: () {
+                  messenger.hideCurrentSnackBar();
+                  unawaited(_openInstaller(savePath));
+                },
+                child: const Text('重装'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (e) {
+      ring.remove();
+      messenger.showSnackBar(SnackBar(content: Text('下载失败：$e')));
+    } finally {
+      _isDownloadingUpdate = false;
+    }
+  }
+
   Future<void> checkUpdateResultHandle({
     Map<String, dynamic>? data,
     bool isUser = false,
@@ -176,13 +298,13 @@ extension InitControllerExt on AppController {
         onConfirm: forceUpdate
             ? () {
                 if (downloadUrl.isNotEmpty) {
-                  launchUrl(Uri.parse(downloadUrl));
+                  _downloadUpdate(downloadUrl);
                 }
               }
             : null,
       );
       if (res == true && downloadUrl.isNotEmpty) {
-        launchUrl(Uri.parse(downloadUrl));
+        _downloadUpdate(downloadUrl);
       }
     } else if (isUser) {
       globalState.showMessage(
