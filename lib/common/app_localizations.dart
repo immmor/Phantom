@@ -198,6 +198,14 @@ const _extra = <String, List<String>>{
   // App 更新日志：服务端下发中文原文，本地按原文映射翻译
   'changelogVisual': ['视觉与交互体验优化', 'Visual and interaction experience improvements', '視覚と操作体験の改善', 'Улучшения внешнего вида и взаимодействия', '시각 및 상호작용 경험 개선', 'Mejoras visuales y de interacción', 'Cải thiện giao diện và trải nghiệm tương tác', 'تحسينات بصرية وتجربة استخدام'],
   'changelogFixes': ['修复已知问题', 'Fixed known issues', '既知の問題を修正', 'Исправлены известные проблемы', '알려진 문제 수정', 'Corrección de problemas conocidos', 'Sửa các lỗi đã biết', 'إصلاح المشكلات المعروفة'],
+
+  // App 更新下载
+  'downloadComplete': ['下载完成：{path}', 'Download complete: {path}', 'ダウンロード完了：{path}', 'Загрузка завершена: {path}', '다운로드 완료: {path}', 'Descarga completada: {path}', 'Tải xuống hoàn tất: {path}', 'اكتمل التنزيل: {path}'],
+  'downloadFailed': ['下载失败：{error}', 'Download failed: {error}', 'ダウンロードに失敗しました：{error}', 'Ошибка загрузки: {error}', '다운로드 실패: {error}', 'Error al descargar: {error}', 'Tải xuống thất bại: {error}', 'فشل التنزيل: {error}'],
+  'laterShort': ['稍后', 'Later', '後で', 'Позже', '나중에', 'Más tarde', 'Để sau', 'لاحقًا'],
+  'reinstall': ['重装', 'Reinstall', '再インストール', 'Переустановить', '다시 설치', 'Reinstalar', 'Cài lại', 'إعادة التثبيت'],
+  'openInstallerFailed': ['无法打开安装包：{path}', 'Cannot open installer: {path}', 'インストーラーを開けません：{path}', 'Не удалось открыть установщик: {path}', '설치 프로그램을 열 수 없습니다: {path}', 'No se puede abrir el instalador: {path}', 'Không thể mở trình cài đặt: {path}', 'تعذر فتح المُثبّت: {path}'],
+  'openInstallerManual': ['请手动打开：{path}', 'Please open manually: {path}', '手動で開いてください：{path}', 'Откройте вручную: {path}', '수동으로 열어 주세요: {path}', 'Ábrelo manualmente: {path}', 'Vui lòng mở thủ công: {path}', 'يرجى الفتح يدويًا: {path}'],
 };
 
 extension AppLocalizationsExtra on AppLocalizations {
@@ -351,4 +359,20 @@ extension AppLocalizationsExtra on AppLocalizations {
         .replaceAll('{action}', isVip ? activate : renew)
         .replaceAll('{plan}', annual ? annualPlan : monthlyPlan);
   }
+
+  String downloadComplete(String path) =>
+      _tr('downloadComplete').replaceAll('{path}', path);
+
+  String downloadFailed(Object error) =>
+      _tr('downloadFailed').replaceAll('{error}', '$error');
+
+  String get laterShort => _tr('laterShort');
+
+  String get reinstall => _tr('reinstall');
+
+  String openInstallerFailed(String path) =>
+      _tr('openInstallerFailed').replaceAll('{path}', path);
+
+  String openInstallerManual(String path) =>
+      _tr('openInstallerManual').replaceAll('{path}', path);
 }

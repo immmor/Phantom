@@ -191,7 +191,7 @@ extension InitControllerExt on AppController {
       final success = await app?.installApk(path) ?? false;
       if (!success) {
         ScaffoldMessenger.of(_context).showSnackBar(
-          SnackBar(content: Text('无法打开安装包：$path')),
+          SnackBar(content: Text(appLocalizations.openInstallerFailed(path))),
         );
       }
       return;
@@ -204,7 +204,7 @@ extension InitControllerExt on AppController {
       await Process.run('xdg-open', [path]);
     } else {
       ScaffoldMessenger.of(_context).showSnackBar(
-        SnackBar(content: Text('请手动打开：$path')),
+        SnackBar(content: Text(appLocalizations.openInstallerManual(path))),
       );
     }
   }
@@ -238,11 +238,13 @@ extension InitControllerExt on AppController {
         SnackBar(
           content: Row(
             children: [
-              Expanded(child: Text('下载完成：$savePath', maxLines: 2)),
+              Expanded(
+                child: Text(appLocalizations.downloadComplete(savePath), maxLines: 2),
+              ),
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
                 onPressed: () => messenger.hideCurrentSnackBar(),
-                child: const Text('稍后'),
+                child: Text(appLocalizations.laterShort),
               ),
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
@@ -250,7 +252,7 @@ extension InitControllerExt on AppController {
                   messenger.hideCurrentSnackBar();
                   unawaited(_openInstaller(savePath));
                 },
-                child: const Text('重装'),
+                child: Text(appLocalizations.reinstall),
               ),
             ],
           ),
@@ -258,7 +260,9 @@ extension InitControllerExt on AppController {
       );
     } catch (e) {
       ring.remove();
-      messenger.showSnackBar(SnackBar(content: Text('下载失败：$e')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(appLocalizations.downloadFailed(e))),
+      );
     } finally {
       _isDownloadingUpdate = false;
     }
