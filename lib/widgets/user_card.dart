@@ -2017,6 +2017,7 @@ class UserCardWidget extends ConsumerWidget {
   }
 
   static void _showMessagesBottomSheet(BuildContext context, WidgetRef ref) {
+    final markingAllRead = ValueNotifier<bool>(false);
     showModalBottomSheet(
       context: context,
       builder: (context) => Consumer(
@@ -2034,13 +2035,14 @@ class UserCardWidget extends ConsumerWidget {
           }
           final messages = messagesAsync.value?['messages'] as List<dynamic>? ?? [];
 
-          Future<void> markRead({Object? messageId}) async {
+          Future<bool> markRead({Object? messageId}) async {
             final success = await markUserMessagesRead(ref, messageId: messageId);
             if (!success && context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text(appLocalizations.markReadFailed)),
               );
             }
+            return success;
           }
 
           return Container(
@@ -2071,10 +2073,38 @@ class UserCardWidget extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: appLocalizations.markAllRead,
-                      icon: const Icon(Icons.done_all),
-                      onPressed: () => markRead(),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: markingAllRead,
+                      builder: (context, marking, _) => IconButton(
+                        tooltip: appLocalizations.markAllRead,
+                        icon: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          transitionBuilder: (child, animation) => ScaleTransition(
+                            scale: animation,
+                            child: child,
+                          ),
+                          child: Icon(
+                            marking ? Icons.check : Icons.done_all,
+                            key: ValueKey(marking),
+                          ),
+                        ),
+                        onPressed: marking
+                            ? null
+                            : () async {
+                                markingAllRead.value = true;
+                                final success = await markRead();
+                                if (!success) {
+                                  markingAllRead.value = false;
+                                  return;
+                                }
+                                ref.invalidate(userMessagesProvider);
+                                final data = await ref.read(userMessagesProvider.future);
+                                final latest = data?['messages'] as List<dynamic>? ?? [];
+                                if (latest.every((m) => _isMessageRead(m['is_read']))) {
+                                  markingAllRead.value = false;
+                                }
+                              },
+                      ),
                     ),
                   ],
                 ),
