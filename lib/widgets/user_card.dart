@@ -1198,6 +1198,376 @@ class _RefreshMessagesButtonState extends ConsumerState<_RefreshMessagesButton>
   }
 }
 
+/// 免费节点每日 100MB 额度卡片：默认折叠，只显示标题行，点击展开明细。
+class _FreeTrafficCard extends StatefulWidget {
+  const _FreeTrafficCard();
+
+  @override
+  State<_FreeTrafficCard> createState() => _FreeTrafficCardState();
+}
+
+class _FreeTrafficCardState extends State<_FreeTrafficCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: freeDailyTrafficBytes,
+      builder: (context, used, child) {
+        final limit = freeDailyTrafficLimitBytes;
+        final progress = (used / limit).clamp(0.0, 1.0);
+        final exhausted = used >= limit;
+        final accent =
+            exhausted ? context.colorScheme.error : context.colorScheme.primary;
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            color: context.colorScheme.surfaceContainer.withOpacity(0.6),
+            border: Border.all(color: accent.withOpacity(0.18)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.local_fire_department,
+                      size: 18,
+                      color: accent,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      appLocalizations.freeDailyTraffic,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accent.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${(progress * 100).toStringAsFixed(1)}%',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        Icons.expand_more,
+                        size: 18,
+                        color: context.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedCrossFade(
+                firstChild: const SizedBox.shrink(),
+                secondChild: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 10),
+                    Text(
+                      '${used.traffic.show} / ${limit.traffic.show}',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
+                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 8,
+                        backgroundColor: accent.withOpacity(0.12),
+                        valueColor: AlwaysStoppedAnimation<Color>(accent),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      appLocalizations.freeTrafficResetHint,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                ),
+                crossFadeState: _expanded
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                duration: const Duration(milliseconds: 200),
+                sizeCurve: Curves.easeInOut,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// VIP 月流量卡片：默认展开，点击标题行可折叠。
+class _VipTrafficCard extends StatefulWidget {
+  final PhantomUserInfo userInfo;
+
+  const _VipTrafficCard({required this.userInfo});
+
+  @override
+  State<_VipTrafficCard> createState() => _VipTrafficCardState();
+}
+
+class _VipTrafficCardState extends State<_VipTrafficCard> {
+  bool _expanded = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final userInfo = widget.userInfo;
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        monthlyQuotaBytes,
+        syncedTraffic,
+        syncedUsedQuotaBytes,
+        trafficResetTime,
+        unsyncedTraffic,
+        extraTrafficPacks,
+      ]),
+      builder: (context, child) => Consumer(
+        builder: (context, ref, child) {
+          final cachedTraffic = ref.watch(cachedTrafficProvider);
+          final synced = syncedTraffic.value;
+          final up = synced?.up ?? cachedTraffic.up;
+          final down = synced?.down ?? cachedTraffic.down;
+          final usedBytes = up + down;
+          final maxBytes = cycleTrafficLimit;
+          final progress =
+              maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
+          final percent = (progress * 100).toStringAsFixed(1);
+          final accent =
+              userInfo.isVip ? _goldDark : context.colorScheme.primary;
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: LinearGradient(
+                colors: userInfo.isVip
+                    ? [
+                        _gold.withOpacity(0.12),
+                        _gold.withOpacity(0.04),
+                      ]
+                    : [
+                        context.colorScheme.primary.withOpacity(0.10),
+                        Colors.indigo.withOpacity(0.05),
+                      ],
+              ),
+              border: Border.all(
+                color: userInfo.isVip
+                    ? _gold.withOpacity(0.30)
+                    : context.colorScheme.primary.withOpacity(0.12),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.data_saver_off,
+                        size: 18,
+                        color: accent,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        appLocalizations.vipTraffic,
+                        style:
+                            Theme.of(context).textTheme.labelLarge?.copyWith(
+                                  color: accent,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '$percent%',
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: accent,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      AnimatedRotation(
+                        turns: _expanded ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: Icon(
+                          Icons.expand_more,
+                          size: 18,
+                          color: context.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedCrossFade(
+                  firstChild: const SizedBox.shrink(),
+                  secondChild: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 10),
+                      Text(
+                        '${usedBytes.traffic.show} / ${maxBytes.traffic.show}',
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: accent,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.2,
+                                ),
+                      ),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 8,
+                          backgroundColor: accent.withOpacity(0.12),
+                          valueColor: AlwaysStoppedAnimation<Color>(accent),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: UserCardWidget._buildTrafficChip(
+                              context,
+                              Icons.arrow_upward,
+                              appLocalizations.uploadTraffic,
+                              up.traffic.show,
+                              accent,
+                              vip: userInfo.isVip,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: UserCardWidget._buildTrafficChip(
+                              context,
+                              Icons.arrow_downward,
+                              appLocalizations.downloadTraffic,
+                              down.traffic.show,
+                              accent,
+                              vip: userInfo.isVip,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ValueListenableBuilder<DateTime?>(
+                        valueListenable: trafficResetTime,
+                        builder: (context, resetAt, _) {
+                          final resetText = resetAt == null
+                              ? '--'
+                              : '${resetAt.year}-${resetAt.month.toString().padLeft(2, '0')}-${resetAt.day.toString().padLeft(2, '0')} '
+                                  '${resetAt.hour.toString().padLeft(2, '0')}:${resetAt.minute.toString().padLeft(2, '0')}';
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: userInfo.isVip
+                                  ? _gold.withOpacity(0.08)
+                                  : context.colorScheme.surface
+                                      .withOpacity(0.55),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: userInfo.isVip
+                                    ? _gold.withOpacity(0.20)
+                                    : context.colorScheme.outline
+                                        .withOpacity(0.12),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.autorenew,
+                                  size: 14,
+                                  color: accent,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  appLocalizations.trafficResetTime,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(
+                                        color: userInfo.isVip
+                                            ? _goldDark
+                                            : context.colorScheme
+                                                .onSurfaceVariant,
+                                      ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  resetText,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(
+                                        color: accent,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  crossFadeState: _expanded
+                      ? CrossFadeState.showSecond
+                      : CrossFadeState.showFirst,
+                  duration: const Duration(milliseconds: 200),
+                  sizeCurve: Curves.easeInOut,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class UserCardWidget extends ConsumerWidget {
   const UserCardWidget({super.key});
 
@@ -1405,9 +1775,8 @@ class UserCardWidget extends ConsumerWidget {
                       ],
                     ),
                     _buildVipCountdownRow(context, ref, userInfo),
-                    _buildFreeTrafficRow(context),
-                    if (userInfo.isVip)
-                      _buildTrafficRow(context, ref, userInfo),
+                    if (userInfo.isVip) _VipTrafficCard(userInfo: userInfo),
+                    const _FreeTrafficCard(),
                   ],
                 ),
               ),
@@ -1758,286 +2127,6 @@ class UserCardWidget extends ConsumerWidget {
                       },
                     ),
                   ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  /// 免费节点每日 100MB 额度，独立于 VIP 月流量展示。
-  static Widget _buildFreeTrafficRow(BuildContext context) {
-    return ValueListenableBuilder<double>(
-      valueListenable: freeDailyTrafficBytes,
-      builder: (context, used, child) {
-        final limit = freeDailyTrafficLimitBytes;
-        final progress = (used / limit).clamp(0.0, 1.0);
-        final exhausted = used >= limit;
-        final accent =
-            exhausted ? context.colorScheme.error : context.colorScheme.primary;
-        return Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            color: context.colorScheme.surfaceContainer.withOpacity(0.6),
-            border: Border.all(color: accent.withOpacity(0.18)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.local_fire_department,
-                    size: 18,
-                    color: accent,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    appLocalizations.freeDailyTraffic,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: accent,
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${(progress * 100).toStringAsFixed(1)}%',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: accent,
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '${used.traffic.show} / ${limit.traffic.show}',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: accent,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-              ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 8,
-                  backgroundColor: accent.withOpacity(0.12),
-                  valueColor: AlwaysStoppedAnimation<Color>(accent),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                appLocalizations.freeTrafficResetHint,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: context.colorScheme.onSurfaceVariant,
-                    ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  static Widget _buildTrafficRow(
-    BuildContext context,
-    WidgetRef ref,
-    PhantomUserInfo userInfo,
-  ) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([
-        monthlyQuotaBytes,
-        syncedTraffic,
-        syncedUsedQuotaBytes,
-        trafficResetTime,
-        unsyncedTraffic,
-        extraTrafficPacks,
-      ]),
-      builder: (context, child) => Consumer(
-        builder: (context, ref, child) {
-          final cachedTraffic = ref.watch(cachedTrafficProvider);
-          final synced = syncedTraffic.value;
-          final up = synced?.up ?? cachedTraffic.up;
-          final down = synced?.down ?? cachedTraffic.down;
-          final usedBytes = up + down;
-          final maxBytes = cycleTrafficLimit;
-          final progress =
-              maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
-          final percent = (progress * 100).toStringAsFixed(1);
-          final accent =
-              userInfo.isVip ? _goldDark : context.colorScheme.primary;
-          return Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: LinearGradient(
-                colors: userInfo.isVip
-                    ? [
-                        _gold.withOpacity(0.12),
-                        _gold.withOpacity(0.04),
-                      ]
-                    : [
-                        context.colorScheme.primary.withOpacity(0.10),
-                        Colors.indigo.withOpacity(0.05),
-                      ],
-              ),
-              border: Border.all(
-                color: userInfo.isVip
-                    ? _gold.withOpacity(0.30)
-                    : context.colorScheme.primary.withOpacity(0.12),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.data_saver_off,
-                      size: 18,
-                      color: accent,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      appLocalizations.traffic,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: accent,
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accent.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '$percent%',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: accent,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '${usedBytes.traffic.show} / ${maxBytes.traffic.show}',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
-                      ),
-                ),
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 8,
-                    backgroundColor: accent.withOpacity(0.12),
-                    valueColor: AlwaysStoppedAnimation<Color>(accent),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildTrafficChip(
-                        context,
-                        Icons.arrow_upward,
-                        appLocalizations.uploadTraffic,
-                        up.traffic.show,
-                        accent,
-                        vip: userInfo.isVip,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildTrafficChip(
-                        context,
-                        Icons.arrow_downward,
-                        appLocalizations.downloadTraffic,
-                        down.traffic.show,
-                        accent,
-                        vip: userInfo.isVip,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                ValueListenableBuilder<DateTime?>(
-                  valueListenable: trafficResetTime,
-                  builder: (context, resetAt, _) {
-                    final resetText = resetAt == null
-                        ? '--'
-                        : '${resetAt.year}-${resetAt.month.toString().padLeft(2, '0')}-${resetAt.day.toString().padLeft(2, '0')} '
-                            '${resetAt.hour.toString().padLeft(2, '0')}:${resetAt.minute.toString().padLeft(2, '0')}';
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: userInfo.isVip
-                            ? _gold.withOpacity(0.08)
-                            : context.colorScheme.surface.withOpacity(0.55),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: userInfo.isVip
-                              ? _gold.withOpacity(0.20)
-                              : context.colorScheme.outline.withOpacity(0.12),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.autorenew,
-                            size: 14,
-                            color: accent,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            appLocalizations.trafficResetTime,
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                  color: userInfo.isVip
-                                      ? _goldDark
-                                      : context.colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            resetText,
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                  color: accent,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
               ],
             ),
           );
