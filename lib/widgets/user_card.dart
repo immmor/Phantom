@@ -442,7 +442,7 @@ class _ExtraTrafficSectionState extends State<_ExtraTrafficSection> {
       valueListenable: extraTrafficPacks,
       builder: (context, packs, _) {
         final remainingPacks = packs.where((pack) => pack.remainingGb > 0).toList();
-        if (remainingPacks.isEmpty) return const SizedBox.shrink();
+        final hasPacks = remainingPacks.isNotEmpty;
         String fmtGb(double value) => value == value.roundToDouble()
             ? value.toStringAsFixed(0)
             : value.toStringAsFixed(2);
@@ -452,7 +452,7 @@ class _ExtraTrafficSectionState extends State<_ExtraTrafficSection> {
           children: [
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: _toggle,
+              onTap: hasPacks ? _toggle : null,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
@@ -466,18 +466,19 @@ class _ExtraTrafficSectionState extends State<_ExtraTrafficSection> {
                         ),
                       ),
                     ),
-                    Icon(
-                      _collapsed
-                          ? Icons.keyboard_arrow_down
-                          : Icons.keyboard_arrow_up,
-                      size: 18,
-                      color: context.colorScheme.onSurfaceVariant,
-                    ),
+                    if (hasPacks)
+                      Icon(
+                        _collapsed
+                            ? Icons.keyboard_arrow_down
+                            : Icons.keyboard_arrow_up,
+                        size: 18,
+                        color: context.colorScheme.onSurfaceVariant,
+                      ),
                   ],
                 ),
               ),
             ),
-            if (!_collapsed)
+            if (hasPacks && !_collapsed)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Column(
