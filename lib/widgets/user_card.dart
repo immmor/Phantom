@@ -1326,7 +1326,7 @@ class _FreeTrafficCardState extends State<_FreeTrafficCard> {
   }
 }
 
-/// VIP 月流量卡片：默认展开，点击标题行可折叠。
+/// VIP 月流量卡片：默认折叠，点击标题行可展开。
 class _VipTrafficCard extends StatefulWidget {
   final PhantomUserInfo userInfo;
 
@@ -1337,7 +1337,7 @@ class _VipTrafficCard extends StatefulWidget {
 }
 
 class _VipTrafficCardState extends State<_VipTrafficCard> {
-  bool _expanded = true;
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {

@@ -145,39 +145,71 @@ extension InitControllerExt on AppController {
   }
 
   OverlayEntry _showDownloadRing(ValueNotifier<double?> progress) {
+    final l10n = appLocalizations;
     final entry = OverlayEntry(
       builder: (_) => Positioned(
-        right: 24,
+        right: 20,
         bottom: 72,
         child: IgnorePointer(
           child: ValueListenableBuilder<double?>(
             valueListenable: progress,
-            builder: (_, value, __) => Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Theme.of(_context).colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CircularProgressIndicator(value: value, strokeWidth: 3),
-                    Text(
-                      value == null ? '' : '${(value * 100).round()}',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Theme.of(_context).colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+            builder: (_, value, __) {
+              final theme = Theme.of(_context);
+              final percent = value == null ? '' : '${(value * 100).round()}%';
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.96),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
-              ),
-            ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 26,
+                      height: 26,
+                      child: CircularProgressIndicator(
+                        value: value,
+                        strokeWidth: 2.5,
+                        backgroundColor: Colors.transparent,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.downloadingUpdate,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        if (percent.isNotEmpty)
+                          Text(
+                            percent,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -209,6 +241,131 @@ extension InitControllerExt on AppController {
     }
   }
 
+  void _showUpdateError(ScaffoldMessengerState messenger, Object error) {
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline, size: 20, color: Colors.white),
+            const SizedBox(width: 10),
+            Expanded(child: Text(appLocalizations.downloadFailed(error))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _restartFromDmg(
+    String path,
+    ScaffoldMessengerState messenger,
+  ) async {
+    final currentApp = dirname(dirname(dirname(Platform.resolvedExecutable)));
+    if (currentApp.startsWith('/Volumes/')) {
+      await _openInstaller(path);
+      return;
+    }
+    try {
+      final attach = await Process.run('hdiutil', [
+        'attach',
+        path,
+        '-nobrowse',
+        '-noautoopen',
+      ]);
+      final output = '${attach.stdout}\n${attach.stderr}';
+      if (attach.exitCode != 0) throw output;
+      final match = RegExp(r'/Volumes/[^\n]+').firstMatch(output);
+      final mount = match?.group(0)?.trim() ?? '';
+      if (mount.isEmpty) throw output;
+      final newApp = Directory(mount).listSync().firstWhere(
+        (entity) => entity.path.toLowerCase().endsWith('.app'),
+        orElse: () => throw appLocalizations.dmgAppNotFound,
+      ).path;
+      final backup = '$currentApp.old';
+      final backupDir = Directory(backup);
+      if (backupDir.existsSync()) await backupDir.delete(recursive: true);
+      await Directory(currentApp).rename(backup);
+      final copy = await Process.run('ditto', [newApp, currentApp]);
+      if (copy.exitCode != 0) {
+        if (Directory(currentApp).existsSync()) {
+          await Directory(currentApp).delete(recursive: true);
+        }
+        await Directory(backup).rename(currentApp);
+        throw '${copy.stdout}\n${copy.stderr}';
+      }
+      await Process.run('hdiutil', ['detach', mount, '-force']);
+      await Process.start('open', [currentApp], mode: ProcessStartMode.detached);
+      exit(0);
+    } catch (e) {
+      _showUpdateError(messenger, e);
+    }
+  }
+
+  Future<void> _restartFromExe(
+    String path,
+    ScaffoldMessengerState messenger,
+  ) async {
+    try {
+      final exe = Platform.resolvedExecutable;
+      final script = File(join(await appPath.tempPath, 'phantom_update.bat'));
+      await script.writeAsString([
+        '@echo off',
+        'start /wait "" "${path.replaceAll('"', '')}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS',
+        'timeout /t 2 /nobreak >nul',
+        'start "" "${exe.replaceAll('"', '')}"',
+        'del "%~f0"',
+      ].join('\r\n'));
+      await Process.start('cmd', ['/c', script.path], mode: ProcessStartMode.detached);
+      exit(0);
+    } catch (e) {
+      _showUpdateError(messenger, e);
+    }
+  }
+
+  Future<void> _restartFromDeb(
+    String path,
+    ScaffoldMessengerState messenger,
+  ) async {
+    try {
+      final exe = Platform.resolvedExecutable;
+      final script = File(join(await appPath.tempPath, 'phantom_update.sh'));
+      await script.writeAsString([
+        '#!/bin/sh',
+        'pkexec dpkg -i "${path.replaceAll('"', '\\"')}"',
+        'if [ \$? -ne 0 ]; then exit 1; fi',
+        'sleep 2',
+        'nohup "${exe.replaceAll('"', '\\"')}" >/dev/null 2>&1 &',
+      ].join('\n'));
+      await Process.run('chmod', ['+x', script.path]);
+      await Process.start(script.path, [], mode: ProcessStartMode.detached);
+      exit(0);
+    } catch (e) {
+      _showUpdateError(messenger, e);
+    }
+  }
+
+  Future<void> _restartUpdate(
+    String path,
+    ScaffoldMessengerState messenger,
+  ) async {
+    final lower = path.toLowerCase();
+    if (Platform.isMacOS && lower.endsWith('.dmg')) {
+      await _restartFromDmg(path, messenger);
+      return;
+    }
+    if (Platform.isWindows && lower.endsWith('.exe')) {
+      await _restartFromExe(path, messenger);
+      return;
+    }
+    if (Platform.isLinux && lower.endsWith('.deb')) {
+      await _restartFromDeb(path, messenger);
+      return;
+    }
+    await _openInstaller(path);
+  }
+
   Future<void> _downloadUpdate(String url) async {
     if (_isDownloadingUpdate) return;
     _isDownloadingUpdate = true;
@@ -234,25 +391,40 @@ extension InitControllerExt on AppController {
         await File(tempPath).rename(savePath);
       }
       ring.remove();
+      final buttonStyle = TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        minimumSize: const Size(0, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      );
       messenger.showSnackBar(
         SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          duration: const Duration(seconds: 6),
           content: Row(
             children: [
+              const Icon(Icons.check_circle_outline, size: 20, color: Colors.white),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(appLocalizations.downloadComplete(savePath), maxLines: 2),
+                child: Text(
+                  appLocalizations.downloadComplete(savePath),
+                  maxLines: 2,
+                ),
               ),
               TextButton(
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                style: buttonStyle,
                 onPressed: () => messenger.hideCurrentSnackBar(),
                 child: Text(appLocalizations.laterShort),
               ),
               TextButton(
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                style: buttonStyle,
                 onPressed: () {
                   messenger.hideCurrentSnackBar();
-                  unawaited(_openInstaller(savePath));
+                  unawaited(_restartUpdate(savePath, messenger));
                 },
-                child: Text(appLocalizations.reinstall),
+                child: Text(appLocalizations.restartUpdate),
               ),
             ],
           ),
@@ -260,9 +432,7 @@ extension InitControllerExt on AppController {
       );
     } catch (e) {
       ring.remove();
-      messenger.showSnackBar(
-        SnackBar(content: Text(appLocalizations.downloadFailed(e))),
-      );
+      _showUpdateError(messenger, e);
     } finally {
       _isDownloadingUpdate = false;
     }

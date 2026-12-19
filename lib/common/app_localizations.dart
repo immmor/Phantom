@@ -200,6 +200,9 @@ const _extra = <String, List<String>>{
   'changelogFixes': ['修复已知问题', 'Fixed known issues', '既知の問題を修正', 'Исправлены известные проблемы', '알려진 문제 수정', 'Corrección de problemas conocidos', 'Sửa các lỗi đã biết', 'إصلاح المشكلات المعروفة'],
 
   // App 更新下载
+  'downloadingUpdate': ['正在下载更新包', 'Downloading update', '更新パッケージをダウンロード中', 'Загрузка обновления', '업데이트 다운로드 중', 'Descargando actualización', 'Đang tải bản cập nhật', 'جارٍ تنزيل التحديث'],
+  'restartUpdate': ['重启更新', 'Restart & update', '再起動して更新', 'Перезапустить и обновить', '다시 시작하고 업데이트', 'Reiniciar y actualizar', 'Khởi động lại và cập nhật', 'إعادة التشغيل والتحديث'],
+  'dmgAppNotFound': ['DMG 中未找到安装包', 'Installer not found in DMG', 'DMG にインストーラーが見つかりません', 'Установщик не найден в DMG', 'DMG에서 설치 프로그램을 찾을 수 없습니다', 'No se encontró el instalador en el DMG', 'Không tìm thấy trình cài đặt trong DMG', 'لم يتم العثور على المُثبّت في DMG'],
   'downloadComplete': ['下载完成：{path}', 'Download complete: {path}', 'ダウンロード完了：{path}', 'Загрузка завершена: {path}', '다운로드 완료: {path}', 'Descarga completada: {path}', 'Tải xuống hoàn tất: {path}', 'اكتمل التنزيل: {path}'],
   'downloadFailed': ['下载失败：{error}', 'Download failed: {error}', 'ダウンロードに失敗しました：{error}', 'Ошибка загрузки: {error}', '다운로드 실패: {error}', 'Error al descargar: {error}', 'Tải xuống thất bại: {error}', 'فشل التنزيل: {error}'],
   'laterShort': ['稍后', 'Later', '後で', 'Позже', '나중에', 'Más tarde', 'Để sau', 'لاحقًا'],
@@ -359,6 +362,12 @@ extension AppLocalizationsExtra on AppLocalizations {
         .replaceAll('{action}', isVip ? activate : renew)
         .replaceAll('{plan}', annual ? annualPlan : monthlyPlan);
   }
+
+  String get downloadingUpdate => _tr('downloadingUpdate');
+
+  String get restartUpdate => _tr('restartUpdate');
+
+  String get dmgAppNotFound => _tr('dmgAppNotFound');
 
   String downloadComplete(String path) =>
       _tr('downloadComplete').replaceAll('{path}', path);
