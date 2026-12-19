@@ -54,6 +54,10 @@ const _extra = <String, List<String>>{
   'noMessages': ['暂无消息', 'No messages', 'お知らせはありません', 'Нет сообщений', '알림이 없습니다', 'No hay mensajes', 'Không có thông báo', 'لا توجد رسائل'],
   'loadFailed': ['加载失败：', 'Load failed: ', '読み込みに失敗：', 'Ошибка загрузки: ', '불러오기 실패: ', 'Error al cargar: ', 'Tải thất bại: ', 'فشل التحميل: '],
   'traffic': ['流量', 'Traffic', 'トラフィック', 'Трафик', '트래픽', 'Tráfico', 'Lưu lượng', 'البيانات'],
+  'freeDailyTraffic': ['今日免费流量', 'Daily free traffic', '本日の無料トラフィック', 'Бесплатный трафик за день', '오늘의 무료 트래픽', 'Tráfico gratuito diario', 'Lưu lượng miễn phí hôm nay', 'بيانات مجانية يومية'],
+  'freeTrafficResetHint': ['每日 0 点自动重置', 'Resets daily at midnight', '毎日0時にリセット', 'Сбрасывается ежедневно в 0:00', '매일 0시에 자동 초기화', 'Se reinicia a diario a las 0:00', 'Tự động đặt lại lúc 0h mỗi ngày', 'يُعاد التعيين يوميًا عند منتصف الليل'],
+  'freeTrafficLimitReached': ['今日免费流量已用完，已自动断开连接', 'Daily free traffic used up. Disconnected.', '本日の無料トラフィックを使い切りました。切断しました。', 'Дневной бесплатный трафик исчерпан. Соединение разорвано.', '오늘의 무료 트래픽을 모두 사용하여 연결을 끊었습니다.', 'Se agotó el tráfico gratuito diario. Conexión cerrada.', 'Đã dùng hết lưu lượng miễn phí hôm nay. Đã ngắt kết nối.', 'تم استهلاك البيانات المجانية اليومية. تم قطع الاتصال.'],
+  'freeTrafficSwitchedToVip': ['今日免费流量已用完，已自动切换到 VIP 节点', 'Daily free traffic used up. Switched to VIP nodes.', '本日の無料トラフィックを使い切ったため、VIPノードに切り替えました。', 'Дневной бесплатный трафик исчерпан. Переключено на VIP-узлы.', '오늘의 무료 트래픽을 모두 사용하여 VIP 노드로 전환했습니다.', 'Se agotó el tráfico gratuito diario. Cambiado a nodos VIP.', 'Đã dùng hết lưu lượng miễn phí hôm nay. Đã chuyển sang nút VIP.', 'تم استهلاك البيانات المجانية اليومية. تم التبديل إلى عقد VIP.'],
   'renew': ['续费', 'Renew', '更新', 'Продлить', '갱신', 'Renovar', 'Gia hạn', 'تجديد'],
   'vipMember': ['VIP 会员', 'VIP member', 'VIP会員', 'VIP-участник', 'VIP 회원', 'Miembro VIP', 'Thành viên VIP', 'عضو VIP'],
   'autoRenew': ['自动续费', 'Auto-renew', '自動更新', 'Автопродление', '자동 갱신', 'Renovación automática', 'Gia hạn tự động', 'التجديد التلقائي'],
@@ -189,6 +193,10 @@ const _extra = <String, List<String>>{
   'buyFailed': ['购买失败', 'Purchase failed', '購入に失敗しました', 'Не удалось купить', '구매 실패', 'Error en la compra', 'Mua thất bại', 'فشل الشراء'],
   'packRemaining': ['剩余 {v}GB', 'Remaining {v}GB', '残り {v}GB', 'Осталось {v} ГБ', '남은 {v}GB', 'Restante {v}GB', 'Còn lại {v}GB', 'المتبقي {v}GB'],
   'packExpiresOn': ['{date} 到期', 'Expires {date}', '{date} まで', 'Истекает {date}', '{date} 만료', 'Caduca {date}', 'Hết hạn {date}', 'ينتهي {date}'],
+
+  // App 更新日志：服务端下发中文原文，本地按原文映射翻译
+  'changelogVisual': ['视觉与交互体验优化', 'Visual and interaction experience improvements', '視覚と操作体験の改善', 'Улучшения внешнего вида и взаимодействия', '시각 및 상호작용 경험 개선', 'Mejoras visuales y de interacción', 'Cải thiện giao diện và trải nghiệm tương tác', 'تحسينات بصرية وتجربة استخدام'],
+  'changelogFixes': ['修复已知问题', 'Fixed known issues', '既知の問題を修正', 'Исправлены известные проблемы', '알려진 문제 수정', 'Corrección de problemas conocidos', 'Sửa các lỗi đã biết', 'إصلاح المشكلات المعروفة'],
 };
 
 extension AppLocalizationsExtra on AppLocalizations {
@@ -204,6 +212,19 @@ extension AppLocalizationsExtra on AppLocalizations {
     if (locale.startsWith('vi')) return values[6];
     if (locale.startsWith('ar')) return values[7];
     return values[0];
+  }
+
+  /// 服务端更新日志目前是固定中文，按原文映射到本地多语言。
+  /// 未收录的条目保持原文，避免误译。
+  String localizeChangelog(String text) {
+    switch (text.trim()) {
+      case '视觉与交互体验优化':
+        return _tr('changelogVisual');
+      case '修复已知问题':
+        return _tr('changelogFixes');
+      default:
+        return text;
+    }
   }
 
   /// 设备信息字段标签按中文 key 查表
@@ -264,6 +285,10 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get noMessages => _tr('noMessages');
   String get loadFailed => _tr('loadFailed');
   String get traffic => _tr('traffic');
+  String get freeDailyTraffic => _tr('freeDailyTraffic');
+  String get freeTrafficResetHint => _tr('freeTrafficResetHint');
+  String get freeTrafficLimitReached => _tr('freeTrafficLimitReached');
+  String get freeTrafficSwitchedToVip => _tr('freeTrafficSwitchedToVip');
   String get trafficResetTime => _tr('trafficResetTime');
   String get renew => _tr('renew');
   String get vipMember => _tr('vipMember');

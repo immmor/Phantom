@@ -73,24 +73,30 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
           child: const Icon(Icons.refresh),
         ),
       ),
-      if (_isTab)
-        IconButton(
-          onPressed: () {
-            _proxiesTabKey.currentState?.scrollToGroupSelected();
-          },
-          icon: Icon(Icons.adjust, weight: 1),
-        ),
     ];
   }
 
   Widget? _buildFAB() {
-    return _isTab
-        ? DelayTestButton(
-            onClick: () async {
-              await _proxiesTabKey.currentState?.delayTestCurrentGroup();
-            },
-          )
-        : null;
+    if (!_isTab) return null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        FloatingActionButton.small(
+          heroTag: null,
+          onPressed: () {
+            _proxiesTabKey.currentState?.scrollToGroupSelected();
+          },
+          child: const Icon(Icons.adjust, weight: 1),
+        ),
+        const SizedBox(height: 12),
+        DelayTestButton(
+          onClick: () async {
+            await _proxiesTabKey.currentState?.delayTestCurrentGroup();
+          },
+        ),
+      ],
+    );
   }
 
   void _onSearch(String value) {

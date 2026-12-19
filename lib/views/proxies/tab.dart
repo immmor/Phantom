@@ -383,16 +383,22 @@ class DelayTestButton extends StatefulWidget {
 class _DelayTestButtonState extends State<DelayTestButton>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double> _animation;
+  late Animation<double> _pulse;
 
   Future<void> _healthcheck() async {
     if (_controller.isAnimating) {
       return;
     }
-    _controller.forward();
-    await widget.onClick();
-    if (mounted) {
-      _controller.reverse();
+    // 测速期间图标持续脉动，结束后复位
+    _controller.repeat(reverse: true);
+    try {
+      await widget.onClick();
+    } finally {
+      if (mounted) {
+        _controller
+          ..stop()
+          ..value = 0;
+      }
     }
   }
 
@@ -401,10 +407,10 @@ class _DelayTestButtonState extends State<DelayTestButton>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 400),
+      duration: const Duration(milliseconds: 600),
     );
-    _animation = Tween<double>(begin: 1.0, end: 0.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOutBack),
+    _pulse = Tween<double>(begin: 1.0, end: 1.25).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
   }
 
@@ -416,18 +422,12 @@ class _DelayTestButtonState extends State<DelayTestButton>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller.view,
-      builder: (_, child) {
-        return FadeTransition(
-          opacity: _animation,
-          child: ScaleTransition(scale: _animation, child: child),
-        );
-      },
-      child: CommonFloatingActionButton(
-        onPressed: _healthcheck,
-        label: appLocalizations.delayTest,
-        icon: const Icon(Icons.network_ping),
+    return FloatingActionButton.small(
+      heroTag: null,
+      onPressed: _healthcheck,
+      child: ScaleTransition(
+        scale: _pulse,
+        child: const Icon(Icons.bolt),
       ),
     );
   }

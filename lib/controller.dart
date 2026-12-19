@@ -22,6 +22,7 @@ class AppController {
   late final WidgetRef _ref;
   bool isAttach = false;
   bool _trafficLimitDisconnected = false;
+  bool _freeTrafficLimitDisconnected = false;
   bool _vipExpiredDisconnected = false;
   bool _isRefAttached = false;
   bool _isCheckingFreeExpiry = false;
@@ -162,7 +163,10 @@ extension InitControllerExt on AppController {
           children: [
             TextSpan(text: '\n', style: textTheme.bodyMedium),
             for (final submit in submits)
-              TextSpan(text: '- $submit \n', style: textTheme.bodyMedium),
+              TextSpan(
+                text: '- ${appLocalizations.localizeChangelog(submit)} \n',
+                style: textTheme.bodyMedium,
+              ),
           ],
         ),
         confirmText: appLocalizations.goDownload,
@@ -657,6 +661,7 @@ extension SetupControllerExt on AppController {
     if (isStart) {
       // 重新连接时重置限额与 VIP 到期断开标记，保证新会话可再次触发
       _trafficLimitDisconnected = false;
+      _freeTrafficLimitDisconnected = false;
       _vipExpiredDisconnected = false;
       if (!isInit) {
         final res = await tryStartCore(true);
@@ -1284,22 +1289,26 @@ extension CommonControllerExt on AppController {
           .clamp(0, double.infinity)
           .toDouble();
       if (deltaUp > 0 || deltaDown > 0) {
-        await _ref
-            .read(cachedTrafficProvider.notifier)
-            .addTraffic(Traffic(up: deltaUp, down: deltaDown));
-        // 本地新增但尚未上报的流量，参与周期限额的实时判断
-        final unsynced = unsyncedTraffic.value;
-        unsyncedTraffic.value = Traffic(
-          up: unsynced.up + deltaUp,
-          down: unsynced.down + deltaDown,
-        );
-        // 服务端快照 + 本次尚未上报的增量，保证卡片实时
-        final synced = syncedTraffic.value;
-        if (synced != null) {
-          syncedTraffic.value = Traffic(
-            up: synced.up + deltaUp,
-            down: synced.down + deltaDown,
+        final delta = Traffic(up: deltaUp, down: deltaDown);
+        if (_isFreeProfileActive) {
+          // 免费节点流量只做本地每日统计，不上报、不计入 VIP 月流量
+          await addFreeDailyTraffic(delta);
+        } else {
+          await _ref.read(cachedTrafficProvider.notifier).addTraffic(delta);
+          // 本地新增但尚未上报的流量，参与周期限额的实时判断
+          final unsynced = unsyncedTraffic.value;
+          unsyncedTraffic.value = Traffic(
+            up: unsynced.up + deltaUp,
+            down: unsynced.down + deltaDown,
           );
+          // 服务端快照 + 本次尚未上报的增量，保证卡片实时
+          final synced = syncedTraffic.value;
+          if (synced != null) {
+            syncedTraffic.value = Traffic(
+              up: synced.up + deltaUp,
+              down: synced.down + deltaDown,
+            );
+          }
         }
         trafficReset = await reportTrafficUsage();
       }
@@ -1308,7 +1317,67 @@ extension CommonControllerExt on AppController {
       _ref.read(totalTrafficProvider.notifier).value = current;
     }
     await _handleTrafficLimit();
+    await _handleFreeTrafficLimit();
     await _handleVipExpiry();
+  }
+
+  bool get _isFreeProfileActive {
+    final profileId = _ref.read(currentProfileIdProvider);
+    final freeLabel = appLocalizations.freeNodes;
+    return _ref.read(profilesProvider).any(
+          (profile) =>
+              profile.id == profileId &&
+              (profile.url.contains('/free/clash') ||
+                  profile.label == freeLabel),
+        );
+  }
+
+  /// 免费节点每日 100MB 用完后：VIP 未过期且仍有流量则切到 VIP 节点，否则断开。
+  Future<void> _handleFreeTrafficLimit() async {
+    if (_freeTrafficLimitDisconnected) return;
+    if (_ref.read(runTimeProvider) == null) return;
+    if (!_isFreeProfileActive) return;
+    await ensureFreeDailyTrafficDay();
+    if (freeDailyTrafficBytes.value < freeDailyTrafficLimitBytes) return;
+    if (await _hasValidVipQuota()) {
+      final vipLabel = appLocalizations.vipNodes;
+      final vipProfile = _ref
+          .read(profilesProvider)
+          .where(
+            (profile) =>
+                profile.url.contains('/vip/clash') ||
+                profile.label == vipLabel,
+          )
+          .firstOrNull;
+      if (vipProfile != null) {
+        _ref.read(currentProfileIdProvider.notifier).value = vipProfile.id;
+        globalState.showMessage(
+          title: appLocalizations.tip,
+          message: TextSpan(
+            text: appLocalizations.freeTrafficSwitchedToVip,
+          ),
+        );
+        return;
+      }
+    }
+    _freeTrafficLimitDisconnected = true;
+    commonPrint.log(
+      'free daily traffic limit reached, disconnect',
+      logLevel: LogLevel.warning,
+    );
+    await updateStatus(false);
+    globalState.showMessage(
+      title: appLocalizations.tip,
+      message: TextSpan(text: appLocalizations.freeTrafficLimitReached),
+    );
+  }
+
+  Future<bool> _hasValidVipQuota() async {
+    final expireDate = parseServerDate(await preferences.getVExpireDate());
+    if (expireDate == null || !expireDate.isAfter(DateTime.now())) {
+      return false;
+    }
+    return cycleTrafficUsed < cycleTrafficLimit;
   }
 
   /// VIP 到期后自动断开连接（只触发一次，重新连接时重置）

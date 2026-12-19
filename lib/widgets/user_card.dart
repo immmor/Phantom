@@ -44,6 +44,57 @@ Future<void> restoreCheckInBonus() async {
   checkInBonusTraffic.value = await preferences.getCheckInBonusTraffic() ?? 0;
 }
 
+/// 免费节点每日流量额度：100MB，纯本地统计，不上报服务端。
+const double freeDailyTrafficLimitBytes = 100 * 1024 * 1024;
+
+/// 今日免费节点已用流量（字节）。
+final freeDailyTrafficBytes = ValueNotifier<double>(0.0);
+
+String _freeTrafficDayKey(DateTime date) =>
+    '${date.year}-${date.month}-${date.day}';
+
+String? _freeTrafficDay;
+
+/// 记录一笔免费节点流量；跨天自动清零。
+Future<void> addFreeDailyTraffic(Traffic traffic) async {
+  final today = _freeTrafficDayKey(DateTime.now());
+  final dayChanged = _freeTrafficDay != today;
+  final used = dayChanged
+      ? await _readFreeDailyTraffic(today)
+      : freeDailyTrafficBytes.value;
+  final total = used + traffic.up + traffic.down;
+  _freeTrafficDay = today;
+  freeDailyTrafficBytes.value = total;
+  if (dayChanged) {
+    await preferences.setFreeDailyTrafficDay(today);
+  }
+  await preferences.setFreeDailyTraffic(total);
+}
+
+/// App 启动 / 切换账号时恢复今日免费流量，跨天自动清零。
+Future<void> restoreFreeDailyTraffic() async {
+  final today = _freeTrafficDayKey(DateTime.now());
+  final used = await _readFreeDailyTraffic(today);
+  _freeTrafficDay = today;
+  freeDailyTrafficBytes.value = used;
+  if (used == 0) {
+    await preferences.setFreeDailyTrafficDay(today);
+    await preferences.setFreeDailyTraffic(0);
+  }
+}
+
+/// 跨天后按持久化日期重新取今日用量；同日直接返回当前值。
+Future<void> ensureFreeDailyTrafficDay() async {
+  if (_freeTrafficDay == _freeTrafficDayKey(DateTime.now())) return;
+  await restoreFreeDailyTraffic();
+}
+
+Future<double> _readFreeDailyTraffic(String today) async {
+  final savedDay = await preferences.getFreeDailyTrafficDay();
+  if (savedDay != today) return 0;
+  return await preferences.getFreeDailyTraffic() ?? 0;
+}
+
 class _ExtraTrafficPack {
   final String id;
   final double gb;
@@ -240,6 +291,7 @@ Future<void> reloadAccountScopedCache(ProviderContainer container) async {
   // 旧设备级数据先归到当前账号，再读取
   await preferences.migrateLegacyAccountCache();
   await restoreCheckInBonus();
+  await restoreFreeDailyTraffic();
   container.invalidate(lastCheckInDateProvider);
   // 直接在原 notifier 上重新读取，避免 invalidate 后 init() 被
   // _initialized 短路而显示成 0。
@@ -1353,6 +1405,7 @@ class UserCardWidget extends ConsumerWidget {
                       ],
                     ),
                     _buildVipCountdownRow(context, ref, userInfo),
+                    _buildFreeTrafficRow(context),
                     if (userInfo.isVip)
                       _buildTrafficRow(context, ref, userInfo),
                   ],
@@ -1710,6 +1763,94 @@ class UserCardWidget extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+
+  /// 免费节点每日 100MB 额度，独立于 VIP 月流量展示。
+  static Widget _buildFreeTrafficRow(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: freeDailyTrafficBytes,
+      builder: (context, used, child) {
+        final limit = freeDailyTrafficLimitBytes;
+        final progress = (used / limit).clamp(0.0, 1.0);
+        final exhausted = used >= limit;
+        final accent =
+            exhausted ? context.colorScheme.error : context.colorScheme.primary;
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            color: context.colorScheme.surfaceContainer.withOpacity(0.6),
+            border: Border.all(color: accent.withOpacity(0.18)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.local_fire_department,
+                    size: 18,
+                    color: accent,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    appLocalizations.freeDailyTraffic,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${(progress * 100).toStringAsFixed(1)}%',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '${used.traffic.show} / ${limit.traffic.show}',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 8,
+                  backgroundColor: accent.withOpacity(0.12),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                appLocalizations.freeTrafficResetHint,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: context.colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

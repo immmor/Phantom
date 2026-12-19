@@ -338,6 +338,38 @@ class Preferences {
     }
   }
 
+  /// 免费节点每日已用流量（字节），按账号保存，纯本地统计。
+  Future<double?> getFreeDailyTraffic() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getDouble(await _accountKey('freeDailyTraffic'));
+  }
+
+  Future<void> setFreeDailyTraffic(double? value) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final key = await _accountKey('freeDailyTraffic');
+    if (value != null) {
+      await preferences?.setDouble(key, value);
+    } else {
+      await preferences?.remove(key);
+    }
+  }
+
+  /// 免费流量统计对应的本地日期键（yyyy-M-d），用于跨天清零。
+  Future<String?> getFreeDailyTrafficDay() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getString(await _accountKey('freeDailyTrafficDay'));
+  }
+
+  Future<void> setFreeDailyTrafficDay(String? value) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final key = await _accountKey('freeDailyTrafficDay');
+    if (value != null) {
+      await preferences?.setString(key, value);
+    } else {
+      await preferences?.remove(key);
+    }
+  }
+
   /// 签到奖励流量（字节），按账号保存。
   Future<double?> getCheckInBonusTraffic() async {
     final preferences = await sharedPreferencesCompleter.future;

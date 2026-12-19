@@ -71,6 +71,8 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
       await restoreMonthlyQuota();
       // 恢复当前账号的签到奖励流量
       await restoreCheckInBonus();
+      // 恢复今日免费节点流量（跨天自动清零）
+      await restoreFreeDailyTraffic();
       // 启动时同步一次账号维度总用量
       await appController.reportTrafficUsage(force: true);
       // 启动时刷新当前用户信息卡片
