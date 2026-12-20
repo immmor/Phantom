@@ -414,10 +414,23 @@ extension InitControllerExt on AppController {
         throw '${copy.stdout}\n${copy.stderr}';
       }
       await Process.run('hdiutil', ['detach', mount, '-force']);
-      // -n 强制新开实例，否则 LaunchServices 会复用即将退出的旧实例，表现为只关闭不重启
-      final launch = await Process.run('open', ['-n', targetApp]);
-      if (launch.exitCode != 0) throw '${launch.stdout}\n${launch.stderr}';
-      await Future.delayed(const Duration(milliseconds: 800));
+      // 等旧进程完全退出后再启动，LaunchServices 才会把它当作同一个 App，
+      // 复用 Dock 原有的图标位置（先 open 再退出会多出一个“新 App”图标）。
+      final launcher = File(join(await appPath.tempPath, 'phantom_relaunch.sh'));
+      await launcher.writeAsString([
+        '#!/bin/sh',
+        'i=0',
+        'while kill -0 $pid 2>/dev/null; do',
+        '  i=\$((i+1))',
+        '  [ "\$i" -gt 100 ] && break',
+        '  sleep 0.2',
+        'done',
+        'sleep 0.5',
+        'open "${targetApp.replaceAll('"', '\\"')}"',
+        'rm -f "\$0"',
+      ].join('\n'));
+      await Process.run('chmod', ['+x', launcher.path]);
+      await Process.start(launcher.path, [], mode: ProcessStartMode.detached);
       exit(0);
     } catch (e) {
       _showUpdateError(e);
