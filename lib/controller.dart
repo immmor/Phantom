@@ -8,6 +8,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/dialog.dart';
 import 'package:fl_clash/widgets/user_card.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart';
@@ -263,15 +264,28 @@ extension InitControllerExt on AppController {
     required Color iconColor,
     required String message,
     List<Widget> Function(VoidCallback close)? actionsBuilder,
+    ValueListenable<bool>? keepAlive,
     Duration duration = const Duration(seconds: 8),
   }) {
     final overlay = Overlay.of(_context, rootOverlay: true);
     final theme = Theme.of(_context);
     late final OverlayEntry entry;
+    Timer? timer;
     var closed = false;
+    void cancelTimer() {
+      timer?.cancel();
+      timer = null;
+    }
+
+    void onKeepAliveChanged() {
+      if (keepAlive?.value == true) cancelTimer();
+    }
+
     void close() {
       if (closed) return;
       closed = true;
+      cancelTimer();
+      keepAlive?.removeListener(onKeepAliveChanged);
       if (entry.mounted) entry.remove();
     }
 
@@ -319,8 +333,9 @@ extension InitControllerExt on AppController {
       ),
     );
     overlay.insert(entry);
+    keepAlive?.addListener(onKeepAliveChanged);
     if (duration > Duration.zero) {
-      Timer(duration, close);
+      timer = Timer(duration, close);
     }
   }
 
@@ -347,11 +362,11 @@ extension InitControllerExt on AppController {
     return null;
   }
 
-  Future<void> _restartFromDmg(String path) async {
+  Future<bool> _restartFromDmg(String path) async {
     final currentApp = dirname(dirname(dirname(Platform.resolvedExecutable)));
     if (currentApp.startsWith('/Volumes/')) {
       await _openInstaller(path);
-      return;
+      return true;
     }
     try {
       final attach = await Process.run('hdiutil', [
@@ -406,10 +421,11 @@ extension InitControllerExt on AppController {
       exit(0);
     } catch (e) {
       _showUpdateError(e);
+      return false;
     }
   }
 
-  Future<void> _restartFromExe(String path) async {
+  Future<bool> _restartFromExe(String path) async {
     try {
       final exe = Platform.resolvedExecutable;
       final script = File(join(await appPath.tempPath, 'phantom_update.bat'));
@@ -424,10 +440,11 @@ extension InitControllerExt on AppController {
       exit(0);
     } catch (e) {
       _showUpdateError(e);
+      return false;
     }
   }
 
-  Future<void> _restartFromDeb(String path) async {
+  Future<bool> _restartFromDeb(String path) async {
     try {
       final exe = Platform.resolvedExecutable;
       final script = File(join(await appPath.tempPath, 'phantom_update.sh'));
@@ -443,24 +460,23 @@ extension InitControllerExt on AppController {
       exit(0);
     } catch (e) {
       _showUpdateError(e);
+      return false;
     }
   }
 
-  Future<void> _restartUpdate(String path) async {
+  Future<bool> _restartUpdate(String path) async {
     final lower = path.toLowerCase();
     if (Platform.isMacOS && lower.endsWith('.dmg')) {
-      await _restartFromDmg(path);
-      return;
+      return _restartFromDmg(path);
     }
     if (Platform.isWindows && lower.endsWith('.exe')) {
-      await _restartFromExe(path);
-      return;
+      return _restartFromExe(path);
     }
     if (Platform.isLinux && lower.endsWith('.deb')) {
-      await _restartFromDeb(path);
-      return;
+      return _restartFromDeb(path);
     }
     await _openInstaller(path);
+    return true;
   }
 
   Future<void> _downloadUpdate(String url) async {
@@ -498,29 +514,64 @@ extension InitControllerExt on AppController {
             minimumSize: const Size(0, 32),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           );
+      final restarting = ValueNotifier<bool>(false);
       _showUpdateNotice(
         icon: Icons.check_circle_outline,
         iconColor: colorScheme.primary,
         message: appLocalizations.downloadComplete,
         duration: const Duration(seconds: 10),
+        keepAlive: restarting,
         actionsBuilder: (close) => [
-          TextButton(
-            style: buttonStyle(colorScheme.onSurfaceVariant),
-            onPressed: close,
-            child: Text(
-              appLocalizations.laterShort,
-              style: buttonText(colorScheme.onSurfaceVariant),
-            ),
-          ),
-          TextButton(
-            style: buttonStyle(colorScheme.onSurface),
-            onPressed: () {
-              close();
-              unawaited(_restartUpdate(savePath));
-            },
-            child: Text(
-              appLocalizations.restartUpdate,
-              style: buttonText(colorScheme.onSurface),
+          ValueListenableBuilder<bool>(
+            valueListenable: restarting,
+            builder: (_, loading, __) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  style: buttonStyle(colorScheme.onSurfaceVariant),
+                  onPressed: loading ? null : close,
+                  child: Text(
+                    appLocalizations.laterShort,
+                    style: buttonText(colorScheme.onSurfaceVariant),
+                  ),
+                ),
+                if (loading)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          appLocalizations.restartUpdate,
+                          style: buttonText(colorScheme.onSurface),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  TextButton(
+                    style: buttonStyle(colorScheme.onSurface),
+                    onPressed: () async {
+                      if (restarting.value) return;
+                      restarting.value = true;
+                      final success = await _restartUpdate(savePath);
+                      if (!success) restarting.value = false;
+                    },
+                    child: Text(
+                      appLocalizations.restartUpdate,
+                      style: buttonText(colorScheme.onSurface),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
