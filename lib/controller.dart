@@ -174,46 +174,48 @@ extension InitControllerExt on AppController {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SizedBox(
-                      width: 26,
-                      height: 26,
-                      child: CircularProgressIndicator(
-                        value: value,
-                        strokeWidth: 2.5,
-                        backgroundColor: Colors.transparent,
-                        color: theme.colorScheme.primary,
+                      width: 34,
+                      height: 34,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox(
+                            width: 34,
+                            height: 34,
+                            child: CircularProgressIndicator(
+                              value: value,
+                              strokeWidth: 3,
+                              backgroundColor: Colors.transparent,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          if (percent.isNotEmpty)
+                            Text(
+                              percent,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface,
+                                decoration: TextDecoration.none,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          l10n.downloadingUpdate,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.visible,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurface,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                        if (percent.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            percent,
-                            maxLines: 1,
-                            softWrap: false,
-                            overflow: TextOverflow.visible,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: theme.colorScheme.onSurfaceVariant,
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                        ],
-                      ],
+                    Text(
+                      l10n.downloadingUpdate,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                        decoration: TextDecoration.none,
+                      ),
                     ),
                   ],
                 ),
@@ -330,6 +332,21 @@ extension InitControllerExt on AppController {
     );
   }
 
+  /// 查找真实安装位置：Dock / 启动台图标一般指向这些路径
+  String? _findInstalledApp(String appName) {
+    final home = Platform.environment['HOME'] ?? '';
+    final candidates = [
+      '/Applications/$appName',
+      if (home.isNotEmpty) '$home/Applications/$appName',
+      if (home.isNotEmpty) '$home/Downloads/$appName',
+      if (home.isNotEmpty) '$home/Desktop/$appName',
+    ];
+    for (final candidate in candidates) {
+      if (Directory(candidate).existsSync()) return candidate;
+    }
+    return null;
+  }
+
   Future<void> _restartFromDmg(String path) async {
     final currentApp = dirname(dirname(dirname(Platform.resolvedExecutable)));
     if (currentApp.startsWith('/Volumes/')) {
@@ -352,21 +369,38 @@ extension InitControllerExt on AppController {
         (entity) => entity.path.toLowerCase().endsWith('.app'),
         orElse: () => throw appLocalizations.dmgAppNotFound,
       ).path;
-      final backup = '$currentApp.old';
+      // 从下载目录 / AppTranslocation 临时目录运行时，系统跑的是只读副本，
+      // 就地替换只会更新临时副本，Dock 图标仍指向旧位置。
+      // 这类情况改为更新真实安装位置（优先已存在的 App，其次 ~/Applications）。
+      final home = Platform.environment['HOME'] ?? '';
+      final isTempCopy = currentApp.contains('/AppTranslocation/') ||
+          (home.isNotEmpty &&
+              (currentApp.startsWith('$home/Downloads/') ||
+                  currentApp.startsWith('$home/Desktop/')));
+      final targetApp = isTempCopy
+          ? _findInstalledApp(basename(currentApp)) ??
+              join(home, 'Applications', basename(currentApp))
+          : currentApp;
+      await Directory(dirname(targetApp)).create(recursive: true);
+      final backup = '$targetApp.old';
       final backupDir = Directory(backup);
       if (backupDir.existsSync()) await backupDir.delete(recursive: true);
-      await Directory(currentApp).rename(backup);
-      final copy = await Process.run('ditto', [newApp, currentApp]);
+      if (Directory(targetApp).existsSync()) {
+        await Directory(targetApp).rename(backup);
+      }
+      final copy = await Process.run('ditto', [newApp, targetApp]);
       if (copy.exitCode != 0) {
-        if (Directory(currentApp).existsSync()) {
-          await Directory(currentApp).delete(recursive: true);
+        if (Directory(targetApp).existsSync()) {
+          await Directory(targetApp).delete(recursive: true);
         }
-        await Directory(backup).rename(currentApp);
+        if (backupDir.existsSync()) {
+          await Directory(backup).rename(targetApp);
+        }
         throw '${copy.stdout}\n${copy.stderr}';
       }
       await Process.run('hdiutil', ['detach', mount, '-force']);
       // -n 强制新开实例，否则 LaunchServices 会复用即将退出的旧实例，表现为只关闭不重启
-      final launch = await Process.run('open', ['-n', currentApp]);
+      final launch = await Process.run('open', ['-n', targetApp]);
       if (launch.exitCode != 0) throw '${launch.stdout}\n${launch.stderr}';
       await Future.delayed(const Duration(milliseconds: 800));
       exit(0);
@@ -454,34 +488,39 @@ extension InitControllerExt on AppController {
         await File(tempPath).rename(savePath);
       }
       ring.remove();
-      final buttonStyle = TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        minimumSize: const Size(0, 32),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      );
+      TextStyle buttonText(Color color) => TextStyle(
+            color: color,
+            decoration: TextDecoration.none,
+          );
+      ButtonStyle buttonStyle(Color color) => TextButton.styleFrom(
+            foregroundColor: color,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            minimumSize: const Size(0, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          );
       _showUpdateNotice(
         icon: Icons.check_circle_outline,
         iconColor: colorScheme.primary,
-        message: appLocalizations.downloadComplete(savePath),
+        message: appLocalizations.downloadComplete,
         duration: const Duration(seconds: 10),
         actionsBuilder: (close) => [
           TextButton(
-            style: buttonStyle,
+            style: buttonStyle(colorScheme.onSurfaceVariant),
             onPressed: close,
             child: Text(
               appLocalizations.laterShort,
-              style: const TextStyle(decoration: TextDecoration.none),
+              style: buttonText(colorScheme.onSurfaceVariant),
             ),
           ),
           TextButton(
-            style: buttonStyle,
+            style: buttonStyle(colorScheme.onSurface),
             onPressed: () {
               close();
               unawaited(_restartUpdate(savePath));
             },
             child: Text(
               appLocalizations.restartUpdate,
-              style: const TextStyle(decoration: TextDecoration.none),
+              style: buttonText(colorScheme.onSurface),
             ),
           ),
         ],

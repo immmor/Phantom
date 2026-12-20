@@ -203,7 +203,7 @@ const _extra = <String, List<String>>{
   'downloadingUpdate': ['正在下载', 'Downloading', 'ダウンロード中', 'Загрузка', '다운로드 중', 'Descargando', 'Đang tải xuống', 'جارٍ التنزيل'],
   'restartUpdate': ['重启', 'Restart', '再起動', 'Перезапустить', '다시 시작', 'Reiniciar', 'Khởi động lại', 'إعادة التشغيل'],
   'dmgAppNotFound': ['DMG 中未找到安装包', 'Installer not found in DMG', 'DMG にインストーラーが見つかりません', 'Установщик не найден в DMG', 'DMG에서 설치 프로그램을 찾을 수 없습니다', 'No se encontró el instalador en el DMG', 'Không tìm thấy trình cài đặt trong DMG', 'لم يتم العثور على المُثبّت في DMG'],
-  'downloadComplete': ['下载完成：{path}', 'Download complete: {path}', 'ダウンロード完了：{path}', 'Загрузка завершена: {path}', '다운로드 완료: {path}', 'Descarga completada: {path}', 'Tải xuống hoàn tất: {path}', 'اكتمل التنزيل: {path}'],
+  'downloadComplete': ['下载完成', 'Download complete', 'ダウンロード完了', 'Загрузка завершена', '다운로드 완료', 'Descarga completada', 'Tải xuống hoàn tất', 'اكتمل التنزيل'],
   'downloadFailed': ['下载失败：{error}', 'Download failed: {error}', 'ダウンロードに失敗しました：{error}', 'Ошибка загрузки: {error}', '다운로드 실패: {error}', 'Error al descargar: {error}', 'Tải xuống thất bại: {error}', 'فشل التنزيل: {error}'],
   'laterShort': ['稍后', 'Later', '後で', 'Позже', '나중에', 'Más tarde', 'Để sau', 'لاحقًا'],
   'reinstall': ['重装', 'Reinstall', '再インストール', 'Переустановить', '다시 설치', 'Reinstalar', 'Cài lại', 'إعادة التثبيت'],
@@ -369,8 +369,7 @@ extension AppLocalizationsExtra on AppLocalizations {
 
   String get dmgAppNotFound => _tr('dmgAppNotFound');
 
-  String downloadComplete(String path) =>
-      _tr('downloadComplete').replaceAll('{path}', path);
+  String get downloadComplete => _tr('downloadComplete');
 
   String downloadFailed(Object error) =>
       _tr('downloadFailed').replaceAll('{error}', '$error');

@@ -151,15 +151,72 @@ jobs:
           cache: true
 
       - name: Get Flutter Dependency
+        shell: bash
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           flutter --version
-          flutter pub get
+          for attempt in 1 2 3; do
+            if flutter pub get; then
+              exit 0
+            fi
+            echo "==> flutter pub get 第 ${attempt} 次失败"
+            if [ "$attempt" -lt 3 ]; then
+              curl -fsS -X POST 'https://api.funbua.uk/api/send-message' \
+                -H 'Content-Type: application/json' \
+                --data "{\"content\":\"【Phantom 构建重试】\\n构建结果：依赖拉取失败，自动重试\\n平台：${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}\\n分支/Tag：${REF_NAME}\\n运行链接：${RUN_URL}\",\"target\":\"single\",\"username\":\"immmor\"}" \
+                > /dev/null || true
+              sleep 15
+            fi
+          done
+          echo "==> flutter pub get 连续失败，放弃重试"
+          exit 1
 
       - name: Setup
         shell: bash
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -o pipefail
-          dart setup.dart ${{ matrix.platform }} ${{ matrix.arch && format('--arch {0}', matrix.arch) }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }} 2>&1 | tee build-${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}.log
+          name="${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}"
+          platform="${{ matrix.platform }}"
+          log="build-${name}.log"
+          max_attempts=3
+          for attempt in $(seq 1 "$max_attempts"); do
+            echo "==> 第 ${attempt}/${max_attempts} 次构建：${name}"
+            dart setup.dart ${{ matrix.platform }} ${{ matrix.arch && format('--arch {0}', matrix.arch) }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }} 2>&1 | tee -a "$log"
+            code=${PIPESTATUS[0]}
+            if [ "$code" -eq 0 ]; then
+              exit 0
+            fi
+            # 按平台 + 退出码决定是否值得重试：只重试偶发类错误，代码/配置错误直接失败
+            retryable=false
+            case "$platform" in
+              android)
+                # Gradle/Flutter 偶发 255，超时 124，被信号终止 137/143
+                case "$code" in 255|124|137|143) retryable=true ;; esac
+                ;;
+              *)
+                # 其他平台仅重试超时、信号终止类
+                case "$code" in 124|137|143) retryable=true ;; esac
+                ;;
+            esac
+            if [ "$retryable" != "true" ]; then
+              echo "==> 退出码 ${code} 不在可重试范围（${name}），直接失败"
+              exit "$code"
+            fi
+            if [ "$attempt" -lt "$max_attempts" ]; then
+              curl -fsS -X POST 'https://api.funbua.uk/api/send-message' \
+                -H 'Content-Type: application/json' \
+                --data "{\"content\":\"【Phantom 构建重试】\\n构建结果：第 ${attempt} 次构建失败（退出码 ${code}），自动重试\\n平台：${name}\\n分支/Tag：${REF_NAME}\\n运行链接：${RUN_URL}\",\"target\":\"single\",\"username\":\"immmor\"}" \
+                > /dev/null || true
+              sleep 20
+            fi
+          done
+          echo "==> 连续 ${max_attempts} 次构建失败（${name}）"
+          exit 1
 
       - name: Upload build log
         if: failure()
