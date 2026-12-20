@@ -666,12 +666,15 @@ class _DeveloperModeDetector extends StatefulWidget {
 }
 
 class _DeveloperModeDetectorState extends State<_DeveloperModeDetector> {
+  static const _enabled = false;
+
   int _counter = 0;
   Timer? _timer;
 
   void _handleTap() {
+    if (!_enabled) return;
     _counter++;
-    if (_counter >= 5) {
+    if (_counter >= 3) {
       widget.onEnterDeveloperMode();
       _resetCounter();
     } else {
