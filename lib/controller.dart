@@ -365,7 +365,10 @@ extension InitControllerExt on AppController {
         throw '${copy.stdout}\n${copy.stderr}';
       }
       await Process.run('hdiutil', ['detach', mount, '-force']);
-      await Process.start('open', [currentApp], mode: ProcessStartMode.detached);
+      // -n 强制新开实例，否则 LaunchServices 会复用即将退出的旧实例，表现为只关闭不重启
+      final launch = await Process.run('open', ['-n', currentApp]);
+      if (launch.exitCode != 0) throw '${launch.stdout}\n${launch.stderr}';
+      await Future.delayed(const Duration(milliseconds: 800));
       exit(0);
     } catch (e) {
       _showUpdateError(e);

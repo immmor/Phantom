@@ -201,7 +201,7 @@ const _extra = <String, List<String>>{
 
   // App 更新下载
   'downloadingUpdate': ['正在下载', 'Downloading', 'ダウンロード中', 'Загрузка', '다운로드 중', 'Descargando', 'Đang tải xuống', 'جارٍ التنزيل'],
-  'restartUpdate': ['重启更新', 'Restart & update', '再起動して更新', 'Перезапустить и обновить', '다시 시작하고 업데이트', 'Reiniciar y actualizar', 'Khởi động lại và cập nhật', 'إعادة التشغيل والتحديث'],
+  'restartUpdate': ['重启', 'Restart', '再起動', 'Перезапустить', '다시 시작', 'Reiniciar', 'Khởi động lại', 'إعادة التشغيل'],
   'dmgAppNotFound': ['DMG 中未找到安装包', 'Installer not found in DMG', 'DMG にインストーラーが見つかりません', 'Установщик не найден в DMG', 'DMG에서 설치 프로그램을 찾을 수 없습니다', 'No se encontró el instalador en el DMG', 'Không tìm thấy trình cài đặt trong DMG', 'لم يتم العثور على المُثبّت في DMG'],
   'downloadComplete': ['下载完成：{path}', 'Download complete: {path}', 'ダウンロード完了：{path}', 'Загрузка завершена: {path}', '다운로드 완료: {path}', 'Descarga completada: {path}', 'Tải xuống hoàn tất: {path}', 'اكتمل التنزيل: {path}'],
   'downloadFailed': ['下载失败：{error}', 'Download failed: {error}', 'ダウンロードに失敗しました：{error}', 'Ошибка загрузки: {error}', '다운로드 실패: {error}', 'Error al descargar: {error}', 'Tải xuống thất bại: {error}', 'فشل التنزيل: {error}'],
