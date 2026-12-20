@@ -184,26 +184,35 @@ extension InitControllerExt on AppController {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Column(
+                    Row(
                       mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           l10n.downloadingUpdate,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.visible,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: theme.colorScheme.onSurface,
+                            decoration: TextDecoration.none,
                           ),
                         ),
-                        if (percent.isNotEmpty)
+                        if (percent.isNotEmpty) ...[
+                          const SizedBox(width: 6),
                           Text(
                             percent,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.visible,
                             style: TextStyle(
                               fontSize: 11,
                               color: theme.colorScheme.onSurfaceVariant,
+                              decoration: TextDecoration.none,
                             ),
                           ),
+                        ],
                       ],
                     ),
                   ],
@@ -219,11 +228,14 @@ extension InitControllerExt on AppController {
   }
 
   Future<void> _openInstaller(String path) async {
+    final colorScheme = Theme.of(_context).colorScheme;
     if (Platform.isAndroid) {
       final success = await app?.installApk(path) ?? false;
       if (!success) {
-        ScaffoldMessenger.of(_context).showSnackBar(
-          SnackBar(content: Text(appLocalizations.openInstallerFailed(path))),
+        _showUpdateNotice(
+          icon: Icons.error_outline,
+          iconColor: colorScheme.error,
+          message: appLocalizations.openInstallerFailed(path),
         );
       }
       return;
@@ -235,33 +247,90 @@ extension InitControllerExt on AppController {
     } else if (Platform.isLinux) {
       await Process.run('xdg-open', [path]);
     } else {
-      ScaffoldMessenger.of(_context).showSnackBar(
-        SnackBar(content: Text(appLocalizations.openInstallerManual(path))),
+      _showUpdateNotice(
+        icon: Icons.info_outline,
+        iconColor: colorScheme.primary,
+        message: appLocalizations.openInstallerManual(path),
       );
     }
   }
 
-  void _showUpdateError(ScaffoldMessengerState messenger, Object error) {
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: Row(
-          children: [
-            const Icon(Icons.error_outline, size: 20, color: Colors.white),
-            const SizedBox(width: 10),
-            Expanded(child: Text(appLocalizations.downloadFailed(error))),
-          ],
+  /// 更新提示统一走根 Overlay，保证在强制更新弹窗之上且可点击。
+  void _showUpdateNotice({
+    required IconData icon,
+    required Color iconColor,
+    required String message,
+    List<Widget> Function(VoidCallback close)? actionsBuilder,
+    Duration duration = const Duration(seconds: 8),
+  }) {
+    final overlay = Overlay.of(_context, rootOverlay: true);
+    final theme = Theme.of(_context);
+    late final OverlayEntry entry;
+    var closed = false;
+    void close() {
+      if (closed) return;
+      closed = true;
+      if (entry.mounted) entry.remove();
+    }
+
+    entry = OverlayEntry(
+      builder: (_) => Positioned(
+        left: 16,
+        right: 16,
+        bottom: 24,
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.98,
+              ),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.16),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: iconColor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    message,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
+                if (actionsBuilder != null) ...actionsBuilder(close),
+              ],
+            ),
+          ),
         ),
       ),
     );
+    overlay.insert(entry);
+    if (duration > Duration.zero) {
+      Timer(duration, close);
+    }
   }
 
-  Future<void> _restartFromDmg(
-    String path,
-    ScaffoldMessengerState messenger,
-  ) async {
+  void _showUpdateError(Object error) {
+    _showUpdateNotice(
+      icon: Icons.error_outline,
+      iconColor: Theme.of(_context).colorScheme.error,
+      message: appLocalizations.downloadFailed(error),
+    );
+  }
+
+  Future<void> _restartFromDmg(String path) async {
     final currentApp = dirname(dirname(dirname(Platform.resolvedExecutable)));
     if (currentApp.startsWith('/Volumes/')) {
       await _openInstaller(path);
@@ -299,14 +368,11 @@ extension InitControllerExt on AppController {
       await Process.start('open', [currentApp], mode: ProcessStartMode.detached);
       exit(0);
     } catch (e) {
-      _showUpdateError(messenger, e);
+      _showUpdateError(e);
     }
   }
 
-  Future<void> _restartFromExe(
-    String path,
-    ScaffoldMessengerState messenger,
-  ) async {
+  Future<void> _restartFromExe(String path) async {
     try {
       final exe = Platform.resolvedExecutable;
       final script = File(join(await appPath.tempPath, 'phantom_update.bat'));
@@ -320,14 +386,11 @@ extension InitControllerExt on AppController {
       await Process.start('cmd', ['/c', script.path], mode: ProcessStartMode.detached);
       exit(0);
     } catch (e) {
-      _showUpdateError(messenger, e);
+      _showUpdateError(e);
     }
   }
 
-  Future<void> _restartFromDeb(
-    String path,
-    ScaffoldMessengerState messenger,
-  ) async {
+  Future<void> _restartFromDeb(String path) async {
     try {
       final exe = Platform.resolvedExecutable;
       final script = File(join(await appPath.tempPath, 'phantom_update.sh'));
@@ -342,25 +405,22 @@ extension InitControllerExt on AppController {
       await Process.start(script.path, [], mode: ProcessStartMode.detached);
       exit(0);
     } catch (e) {
-      _showUpdateError(messenger, e);
+      _showUpdateError(e);
     }
   }
 
-  Future<void> _restartUpdate(
-    String path,
-    ScaffoldMessengerState messenger,
-  ) async {
+  Future<void> _restartUpdate(String path) async {
     final lower = path.toLowerCase();
     if (Platform.isMacOS && lower.endsWith('.dmg')) {
-      await _restartFromDmg(path, messenger);
+      await _restartFromDmg(path);
       return;
     }
     if (Platform.isWindows && lower.endsWith('.exe')) {
-      await _restartFromExe(path, messenger);
+      await _restartFromExe(path);
       return;
     }
     if (Platform.isLinux && lower.endsWith('.deb')) {
-      await _restartFromDeb(path, messenger);
+      await _restartFromDeb(path);
       return;
     }
     await _openInstaller(path);
@@ -369,7 +429,7 @@ extension InitControllerExt on AppController {
   Future<void> _downloadUpdate(String url) async {
     if (_isDownloadingUpdate) return;
     _isDownloadingUpdate = true;
-    final messenger = ScaffoldMessenger.of(_context);
+    final colorScheme = Theme.of(_context).colorScheme;
     final progress = ValueNotifier<double?>(0);
     final ring = _showDownloadRing(progress);
     try {
@@ -392,47 +452,40 @@ extension InitControllerExt on AppController {
       }
       ring.remove();
       final buttonStyle = TextButton.styleFrom(
-        foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         minimumSize: const Size(0, 32),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       );
-      messenger.showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.all(16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          duration: const Duration(seconds: 6),
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_outline, size: 20, color: Colors.white),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  appLocalizations.downloadComplete(savePath),
-                  maxLines: 2,
-                ),
-              ),
-              TextButton(
-                style: buttonStyle,
-                onPressed: () => messenger.hideCurrentSnackBar(),
-                child: Text(appLocalizations.laterShort),
-              ),
-              TextButton(
-                style: buttonStyle,
-                onPressed: () {
-                  messenger.hideCurrentSnackBar();
-                  unawaited(_restartUpdate(savePath, messenger));
-                },
-                child: Text(appLocalizations.restartUpdate),
-              ),
-            ],
+      _showUpdateNotice(
+        icon: Icons.check_circle_outline,
+        iconColor: colorScheme.primary,
+        message: appLocalizations.downloadComplete(savePath),
+        duration: const Duration(seconds: 10),
+        actionsBuilder: (close) => [
+          TextButton(
+            style: buttonStyle,
+            onPressed: close,
+            child: Text(
+              appLocalizations.laterShort,
+              style: const TextStyle(decoration: TextDecoration.none),
+            ),
           ),
-        ),
+          TextButton(
+            style: buttonStyle,
+            onPressed: () {
+              close();
+              unawaited(_restartUpdate(savePath));
+            },
+            child: Text(
+              appLocalizations.restartUpdate,
+              style: const TextStyle(decoration: TextDecoration.none),
+            ),
+          ),
+        ],
       );
     } catch (e) {
       ring.remove();
-      _showUpdateError(messenger, e);
+      _showUpdateError(e);
     } finally {
       _isDownloadingUpdate = false;
     }

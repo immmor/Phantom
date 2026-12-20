@@ -189,7 +189,10 @@ class GlobalState {
                   onPressed: () {
                     Navigator.of(context).pop(false);
                   },
-                  child: Text(cancelText ?? appLocalizations.cancel),
+                  child: Text(
+                    cancelText ?? appLocalizations.cancel,
+                    style: const TextStyle(decoration: TextDecoration.none),
+                  ),
                 ),
               TextButton(
                 onPressed: () {
@@ -199,7 +202,10 @@ class GlobalState {
                   }
                   Navigator.of(context).pop(true);
                 },
-                child: Text(confirmText ?? appLocalizations.confirm),
+                child: Text(
+                  confirmText ?? appLocalizations.confirm,
+                  style: const TextStyle(decoration: TextDecoration.none),
+                ),
               ),
             ],
             child: Container(
