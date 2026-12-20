@@ -1199,6 +1199,43 @@ class _RefreshMessagesButtonState extends ConsumerState<_RefreshMessagesButton>
   }
 }
 
+/// 单行文本：宽度不足时不压缩换行，超出后可左右拖动查看完整内容。
+class _ScrollableLine extends StatelessWidget {
+  const _ScrollableLine({
+    required this.child,
+    this.alignment = TextAlign.left,
+  });
+
+  final Widget child;
+  final TextAlign alignment;
+
+  static const _minWidth = 60.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth;
+        final width = available.isFinite && available > _minWidth
+            ? available
+            : _minWidth;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: width),
+            child: Align(
+              alignment: alignment == TextAlign.right
+                  ? Alignment.centerRight
+                  : Alignment.centerLeft,
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// 免费节点每日 100MB 额度卡片：默认折叠，只显示标题行，点击展开明细。
 class _FreeTrafficCard extends StatefulWidget {
   const _FreeTrafficCard();
@@ -1241,14 +1278,21 @@ class _FreeTrafficCardState extends State<_FreeTrafficCard> {
                       color: accent,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      appLocalizations.freeDailyTraffic,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: accent,
-                            fontWeight: FontWeight.w600,
-                          ),
+                    Expanded(
+                      child: _ScrollableLine(
+                        child: Text(
+                          appLocalizations.freeDailyTraffic,
+                          maxLines: 1,
+                          softWrap: false,
+                          style:
+                              Theme.of(context).textTheme.labelLarge?.copyWith(
+                                    color: accent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -1400,15 +1444,23 @@ class _VipTrafficCardState extends State<_VipTrafficCard> {
                         color: accent,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        appLocalizations.vipTraffic,
-                        style:
-                            Theme.of(context).textTheme.labelLarge?.copyWith(
+                      Expanded(
+                        child: _ScrollableLine(
+                          child: Text(
+                            appLocalizations.vipTraffic,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelLarge
+                                ?.copyWith(
                                   color: accent,
                                   fontWeight: FontWeight.w600,
                                 ),
+                          ),
+                        ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -1527,6 +1579,8 @@ class _VipTrafficCardState extends State<_VipTrafficCard> {
                                 const SizedBox(width: 8),
                                 Text(
                                   appLocalizations.trafficResetTime,
+                                  maxLines: 1,
+                                  softWrap: false,
                                   style: Theme.of(context)
                                       .textTheme
                                       .labelSmall
@@ -1537,16 +1591,23 @@ class _VipTrafficCardState extends State<_VipTrafficCard> {
                                                 .onSurfaceVariant,
                                       ),
                                 ),
-                                const Spacer(),
-                                Text(
-                                  resetText,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall
-                                      ?.copyWith(
-                                        color: accent,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _ScrollableLine(
+                                    alignment: TextAlign.right,
+                                    child: Text(
+                                      resetText,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: accent,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -2607,12 +2668,16 @@ class _VipCountdownState extends ConsumerState<_VipCountdown> {
                           ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '$days${appLocalizations.days} ${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: accent,
-                          ),
+                    _ScrollableLine(
+                      child: Text(
+                        '$days${appLocalizations.days} ${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: accent,
+                            ),
+                      ),
                     ),
                   ],
                 ),
