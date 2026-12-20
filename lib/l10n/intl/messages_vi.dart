@@ -22,6 +22,9 @@ class MessageLookup extends MessageLookupByLibrary {
     'dashboard': MessageLookupByLibrary.simpleMessage('Bảng điều khiển'),
     'days': MessageLookupByLibrary.simpleMessage('Ngày'),
     'defaultText': MessageLookupByLibrary.simpleMessage('Mặc định'),
+    'desc': MessageLookupByLibrary.simpleMessage(
+      'Đội ngũ nước ngoài, thương hiệu mười năm đáng tin cậy. Sở hữu nhiều nút tốc độ cao tại nhiều quốc gia, thật sự đáng để sở hữu.',
+    ),
     'delayTest': MessageLookupByLibrary.simpleMessage('Kiểm tra tốc độ'),
     'vipExpiredAutoDisconnect': MessageLookupByLibrary.simpleMessage('VIP expired, connection closed automatically'),
     'trafficLimitAutoDisconnect': MessageLookupByLibrary.simpleMessage('Traffic limit reached, connection closed automatically'),

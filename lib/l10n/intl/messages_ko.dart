@@ -22,6 +22,9 @@ class MessageLookup extends MessageLookupByLibrary {
     'dashboard': MessageLookupByLibrary.simpleMessage('대시보드'),
     'days': MessageLookupByLibrary.simpleMessage('일'),
     'defaultText': MessageLookupByLibrary.simpleMessage('기본값'),
+    'desc': MessageLookupByLibrary.simpleMessage(
+      '해외 팀, 10년 전통의 신뢰할 수 있는 브랜드입니다. 여러 국가의 고속 노드를 보유하고 있어 충분히 추천할 만합니다.',
+    ),
     'delayTest': MessageLookupByLibrary.simpleMessage('속도 테스트'),
     'vipExpiredAutoDisconnect': MessageLookupByLibrary.simpleMessage('VIP expired, connection closed automatically'),
     'trafficLimitAutoDisconnect': MessageLookupByLibrary.simpleMessage('Traffic limit reached, connection closed automatically'),

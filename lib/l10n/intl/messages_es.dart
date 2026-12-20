@@ -22,6 +22,9 @@ class MessageLookup extends MessageLookupByLibrary {
     'dashboard': MessageLookupByLibrary.simpleMessage('Panel'),
     'days': MessageLookupByLibrary.simpleMessage('Días'),
     'defaultText': MessageLookupByLibrary.simpleMessage('Predeterminado'),
+    'desc': MessageLookupByLibrary.simpleMessage(
+      'Equipo en el extranjero, una marca con diez años de trayectoria y total confianza. Nodos de alta velocidad en varios países, realmente lo mereces.',
+    ),
     'delayTest': MessageLookupByLibrary.simpleMessage('Prueba de velocidad'),
     'vipExpiredAutoDisconnect': MessageLookupByLibrary.simpleMessage('VIP expired, connection closed automatically'),
     'trafficLimitAutoDisconnect': MessageLookupByLibrary.simpleMessage('Traffic limit reached, connection closed automatically'),

@@ -1306,6 +1306,7 @@ class _FreeTrafficCardState extends State<_FreeTrafficCard> {
                     const SizedBox(height: 8),
                     Text(
                       appLocalizations.freeTrafficResetHint,
+                      textAlign: TextAlign.right,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: context.colorScheme.onSurfaceVariant,
                           ),
