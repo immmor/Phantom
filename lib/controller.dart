@@ -532,7 +532,7 @@ extension InitControllerExt on AppController {
         icon: Icons.check_circle_outline,
         iconColor: colorScheme.primary,
         message: appLocalizations.downloadComplete,
-        duration: const Duration(seconds: 10),
+        duration: Duration.zero,
         keepAlive: restarting,
         actionsBuilder: (close) => [
           ValueListenableBuilder<bool>(
