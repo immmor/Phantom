@@ -548,42 +548,38 @@ extension InitControllerExt on AppController {
                     style: buttonText(colorScheme.onSurfaceVariant),
                   ),
                 ),
-                if (loading)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                TextButton(
+                  style: buttonStyle(colorScheme.onSurface),
+                  onPressed: loading
+                      ? null
+                      : () async {
+                          if (restarting.value) return;
+                          restarting.value = true;
+                          final success = await _restartUpdate(savePath);
+                          if (!success) restarting.value = false;
+                        },
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Opacity(
+                        opacity: loading ? 0 : 1,
+                        child: Text(
+                          appLocalizations.restartUpdate,
+                          style: buttonText(colorScheme.onSurface),
+                        ),
+                      ),
+                      if (loading)
                         SizedBox(
-                          width: 14,
-                          height: 14,
+                          width: 16,
+                          height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          appLocalizations.restartUpdate,
-                          style: buttonText(colorScheme.onSurface),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  TextButton(
-                    style: buttonStyle(colorScheme.onSurface),
-                    onPressed: () async {
-                      if (restarting.value) return;
-                      restarting.value = true;
-                      final success = await _restartUpdate(savePath);
-                      if (!success) restarting.value = false;
-                    },
-                    child: Text(
-                      appLocalizations.restartUpdate,
-                      style: buttonText(colorScheme.onSurface),
-                    ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),
