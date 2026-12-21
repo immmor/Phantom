@@ -582,11 +582,11 @@ final userMessagesProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
   }
 });
 
-bool _isMessageRead(dynamic isRead) => isRead == true || isRead == 1 || isRead == '1';
+bool isMessageRead(dynamic isRead) => isRead == true || isRead == 1 || isRead == '1';
 
 /// 后端通知可能是 8 语言 JSON，也可能是纯文本。
 /// 解析出当前语言文案，取不到时回退中文，仍失败则原样显示。
-String _displayMessageContent(String raw) {
+String displayMessageContent(String raw) {
   try {
     final decoded = jsonDecode(raw);
     if (decoded is! Map) return raw;
@@ -2162,7 +2162,7 @@ class UserCardWidget extends ConsumerWidget {
                                 ref.invalidate(userMessagesProvider);
                                 final data = await ref.read(userMessagesProvider.future);
                                 final latest = data?['messages'] as List<dynamic>? ?? [];
-                                if (latest.every((m) => _isMessageRead(m['is_read']))) {
+                                if (latest.every((m) => isMessageRead(m['is_read']))) {
                                   markingAllRead.value = false;
                                 }
                               },
@@ -2184,9 +2184,9 @@ class UserCardWidget extends ConsumerWidget {
                       separatorBuilder: (_, __) => const Divider(),
                       itemBuilder: (_, index) {
                         final msg = messages[index];
-                        final content = _displayMessageContent(msg['content'] as String? ?? '');
+                        final content = displayMessageContent(msg['content'] as String? ?? '');
                         final createdAt = msg['created_at'] as String? ?? '';
-                        final unread = !_isMessageRead(msg['is_read']);
+                        final unread = !isMessageRead(msg['is_read']);
 
                         // 转换为北京时间 (UTC+8)
                         String displayTime = createdAt;

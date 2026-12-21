@@ -36,6 +36,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
   bool? _rippleFromRunning;
   bool? _rippleToRunning;
   bool _rippleOutward = true;
+  int _noticeIndex = 0;
 
   @override
   void initState() {
@@ -578,9 +579,23 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
       builder: (context, ref, _) {
         final messagesAsync = ref.watch(userMessagesProvider);
         final messages = messagesAsync.value?['messages'] as List<dynamic>? ?? [];
-        final noticeText = messages
-            .map((m) => m['content'] as String? ?? '')
-            .join('  ·  ');
+        final index = messages.isEmpty
+            ? 0
+            : _noticeIndex.clamp(0, messages.length - 1);
+        final noticeText = messages.isEmpty
+            ? ''
+            : displayMessageContent(
+                messages[index]['content'] as String? ?? '',
+              ).replaceAll(RegExp(r'[\r\n]+'), ' ');
+        final unread = messages.isNotEmpty &&
+            !isMessageRead(messages[index]['is_read']);
+        void switchTo(int nextIndex) {
+          setState(() => _noticeIndex = nextIndex);
+          final next = messages[nextIndex];
+          if (!isMessageRead(next['is_read'])) {
+            markUserMessagesRead(ref, messageId: next['id']);
+          }
+        }
         return SizedBox(
           height: 32,
           child: Row(
@@ -591,12 +606,13 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
                 height: 5,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: accent.withValues(alpha: 0.65),
+                  color: unread ? Colors.red : accent.withValues(alpha: 0.65),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: SingleChildScrollView(
+                  key: ValueKey(index),
                   scrollDirection: Axis.horizontal,
                   child: Text(
                     noticeText,
@@ -609,6 +625,33 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
                     maxLines: 1,
                   ),
                 ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: messages.length > 1
+                    ? () => switchTo(
+                        (index - 1 + messages.length) % messages.length,
+                      )
+                    : null,
+                icon: const Icon(Icons.chevron_left, size: 18),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 24,
+                  height: 32,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+              IconButton(
+                onPressed: messages.length > 1
+                    ? () => switchTo((index + 1) % messages.length)
+                    : null,
+                icon: const Icon(Icons.chevron_right, size: 18),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 24,
+                  height: 32,
+                ),
+                visualDensity: VisualDensity.compact,
               ),
             ],
           ),
