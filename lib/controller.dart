@@ -611,7 +611,9 @@ extension InitControllerExt on AppController {
       final forceUpdate = data['forceUpdate'] == true;
       final textTheme = _context.textTheme;
       final res = await globalState.showMessage(
-        title: appLocalizations.discoverNewVersion,
+        title: forceUpdate
+            ? appLocalizations.forceUpdateTitle
+            : appLocalizations.discoverNewVersion,
         message: TextSpan(
           text: '$latestVersion \n',
           style: textTheme.headlineSmall,

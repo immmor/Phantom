@@ -424,6 +424,11 @@ class _DelayTestButtonState extends State<DelayTestButton>
   Widget build(BuildContext context) {
     return FloatingActionButton.small(
       heroTag: null,
+      backgroundColor: Color.alphaBlend(
+        context.colorScheme.primary.withValues(alpha: 0.1),
+        context.colorScheme.surface,
+      ),
+      foregroundColor: context.colorScheme.primary,
       onPressed: _healthcheck,
       child: ScaleTransition(
         scale: _pulse,

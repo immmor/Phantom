@@ -84,6 +84,11 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
       children: [
         FloatingActionButton.small(
           heroTag: null,
+          backgroundColor: Color.alphaBlend(
+            context.colorScheme.primary.withValues(alpha: 0.1),
+            context.colorScheme.surface,
+          ),
+          foregroundColor: context.colorScheme.primary,
           onPressed: () {
             _proxiesTabKey.currentState?.scrollToGroupSelected();
           },
