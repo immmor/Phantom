@@ -179,6 +179,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           REF_NAME: ${{ github.ref_name }}
         run: |
+          # GitHub Actions 的 shell: bash 默认带 -e，构建失败会当场退出，走不到下面的重试逻辑
+          set +e
           set -o pipefail
           name="${{ matrix.platform }}${{ matrix.arch && format('-{0}', matrix.arch) }}"
           platform="${{ matrix.platform }}"
