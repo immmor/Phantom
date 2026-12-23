@@ -91,6 +91,7 @@ class SettingsView extends ConsumerWidget {
                 ],
               ),
             ),
+            const _UpdateDownloadButton(),
             const _RefreshUserCardButton(),
           ],
         ),
@@ -134,6 +135,38 @@ class SettingsView extends ConsumerWidget {
   }
 }
 
+class _UpdateDownloadButton extends StatelessWidget {
+  const _UpdateDownloadButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double?>(
+      valueListenable: updateDownloadProgress,
+      builder: (_, progress, __) {
+        if (progress == null) return const SizedBox.shrink();
+        return Transform.translate(
+          offset: const Offset(12, 0),
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 2.5,
+                  color: context.colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _RefreshUserCardButton extends ConsumerStatefulWidget {
   const _RefreshUserCardButton();
 
@@ -172,12 +205,15 @@ class _RefreshUserCardButtonState extends ConsumerState<_RefreshUserCardButton>
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: _isRefreshing ? null : _handleRefresh,
-      tooltip: appLocalizations.refreshUserInfo,
-      icon: RotationTransition(
-        turns: _rotateController,
-        child: const Icon(Icons.refresh),
+    return Transform.translate(
+      offset: const Offset(12, 0),
+      child: IconButton(
+        onPressed: _isRefreshing ? null : _handleRefresh,
+        tooltip: appLocalizations.refreshUserInfo,
+        icon: RotationTransition(
+          turns: _rotateController,
+          child: const Icon(Icons.refresh),
+        ),
       ),
     );
   }

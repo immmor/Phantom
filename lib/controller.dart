@@ -19,6 +19,9 @@ import 'database/database.dart';
 import 'models/models.dart';
 import 'providers/database.dart';
 
+/// 更新包下载进度，null 表示当前未在下载
+final updateDownloadProgress = ValueNotifier<double?>(null);
+
 class AppController {
   late final BuildContext _context;
   late final WidgetRef _ref;
@@ -147,96 +150,11 @@ extension InitControllerExt on AppController {
       final downloadUrl = res['downloadUrl']?.toString() ?? '';
       if (downloadUrl.isNotEmpty &&
           _isVersionOlder(globalState.packageInfo.version, latestVersion)) {
-        await _downloadUpdate(downloadUrl);
+        unawaited(_downloadUpdate(downloadUrl));
         return;
       }
     }
     await checkUpdateResultHandle(data: res, isUser: isUser);
-  }
-
-  OverlayEntry _showDownloadRing(ValueNotifier<double?> progress) {
-    final l10n = appLocalizations;
-    final entry = OverlayEntry(
-      builder: (_) => Positioned(
-        right: 20,
-        bottom: 72,
-        child: IgnorePointer(
-          child: ValueListenableBuilder<double?>(
-            valueListenable: progress,
-            builder: (_, value, __) {
-              final theme = Theme.of(_context);
-              final percent = value == null ? '' : '${(value * 100).round()}%';
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.96),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 34,
-                      height: 34,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          SizedBox(
-                            width: 34,
-                            height: 34,
-                            child: CircularProgressIndicator(
-                              value: value,
-                              strokeWidth: 3,
-                              backgroundColor: Colors.transparent,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                          if (percent.isNotEmpty)
-                            Text(
-                              percent,
-                              maxLines: 1,
-                              softWrap: false,
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                color: theme.colorScheme.onSurface,
-                                decoration: TextDecoration.none,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      l10n.downloadingUpdate,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.visible,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurface,
-                        decoration: TextDecoration.none,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-    Overlay.of(_context).insert(entry);
-    return entry;
   }
 
   Future<void> _openInstaller(String path) async {
@@ -505,8 +423,7 @@ extension InitControllerExt on AppController {
     if (_isDownloadingUpdate) return;
     _isDownloadingUpdate = true;
     final colorScheme = Theme.of(_context).colorScheme;
-    final progress = ValueNotifier<double?>(0);
-    final ring = _showDownloadRing(progress);
+    updateDownloadProgress.value = 0;
     try {
       final fileName = Uri.parse(url).pathSegments.last;
       final externalDir = Platform.isAndroid
@@ -520,12 +437,12 @@ extension InitControllerExt on AppController {
           url,
           tempPath,
           onReceiveProgress: (received, total) {
-            if (total > 0) progress.value = received / total;
+            if (total > 0) updateDownloadProgress.value = received / total;
           },
         );
         await File(tempPath).rename(savePath);
       }
-      ring.remove();
+      updateDownloadProgress.value = null;
       TextStyle buttonText(Color color) => TextStyle(
             color: color,
             decoration: TextDecoration.none,
@@ -595,9 +512,9 @@ extension InitControllerExt on AppController {
         ],
       );
     } catch (e) {
-      ring.remove();
       _showUpdateError(e);
     } finally {
+      updateDownloadProgress.value = null;
       _isDownloadingUpdate = false;
     }
   }

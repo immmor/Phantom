@@ -48,29 +48,32 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
 
   List<Widget> _buildActions() {
     return [
-      IconButton(
-        onPressed: () async {
-          if (_isManualRefreshing) return;
-          final profiles = ref.read(profilesProvider);
-          _setManualRefreshing(true);
-          try {
-            await appController.loadingRun(() async {
-              // 手动刷新：免费 / VIP 订阅都重新拉取一次
-              for (final p in profiles) {
-                if (p.type == ProfileType.url &&
-                    (_isFreeProfile(p) || _isVipProfile(p))) {
-                  await appController.updateProfile(p);
+      Transform.translate(
+        offset: const Offset(12, 0),
+        child: IconButton(
+          onPressed: () async {
+            if (_isManualRefreshing) return;
+            final profiles = ref.read(profilesProvider);
+            _setManualRefreshing(true);
+            try {
+              await appController.loadingRun(() async {
+                // 手动刷新：免费 / VIP 订阅都重新拉取一次
+                for (final p in profiles) {
+                  if (p.type == ProfileType.url &&
+                      (_isFreeProfile(p) || _isVipProfile(p))) {
+                    await appController.updateProfile(p);
+                  }
                 }
-              }
-              await appController.updateGroups();
-            }, tag: LoadingTag.proxies);
-          } finally {
-            if (mounted) _setManualRefreshing(false);
-          }
-        },
-        icon: RotationTransition(
-          turns: _refreshRotateController,
-          child: const Icon(Icons.refresh),
+                await appController.updateGroups();
+              }, tag: LoadingTag.proxies);
+            } finally {
+              if (mounted) _setManualRefreshing(false);
+            }
+          },
+          icon: RotationTransition(
+            turns: _refreshRotateController,
+            child: const Icon(Icons.refresh),
+          ),
         ),
       ),
     ];
@@ -388,10 +391,13 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
                         alignment: WrapAlignment.end,
                         children: [
                           if (!_isSearching)
-                            IconButton(
-                              onPressed: () =>
-                                  setState(() => _isSearching = true),
-                              icon: const Icon(Icons.search),
+                            Transform.translate(
+                              offset: const Offset(12, 0),
+                              child: IconButton(
+                                onPressed: () =>
+                                    setState(() => _isSearching = true),
+                                icon: const Icon(Icons.search),
+                              ),
                             ),
                           ..._buildActions(),
                         ],
