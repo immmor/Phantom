@@ -8,6 +8,7 @@ import 'package:fl_clash/controller.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/widgets/loading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -96,6 +97,17 @@ class _AboutViewState extends ConsumerState<AboutView>
               style: context.textTheme.titleMedium?.copyWith(
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(child: UpdateDownloadProgress()),
               ),
             ),
           ),

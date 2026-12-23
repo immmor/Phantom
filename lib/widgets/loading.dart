@@ -1,4 +1,29 @@
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/controller.dart';
 import 'package:flutter/material.dart';
+
+class UpdateDownloadProgress extends StatelessWidget {
+  const UpdateDownloadProgress({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double?>(
+      valueListenable: updateDownloadProgress,
+      builder: (_, progress, __) {
+        if (progress == null) return const SizedBox.shrink();
+        return SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            value: progress,
+            strokeWidth: 2.5,
+            color: context.colorScheme.primary,
+          ),
+        );
+      },
+    );
+  }
+}
 
 class CommonCircleLoading extends StatefulWidget {
   final Color? color;
