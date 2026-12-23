@@ -39,6 +39,11 @@ Future<String> _currentDeviceName() async {
   return Platform.operatingSystem;
 }
 
+Future<String> _currentDeviceInfo() async {
+  final data = (await DeviceInfoPlugin().deviceInfo).data;
+  return json.encode(data);
+}
+
 class Request {
   static const _archMap = <Abi, String>{
     Abi.androidArm: 'armv7',
@@ -153,6 +158,7 @@ class Request {
           'v_token': vToken,
           'device_id': await preferences.getReportDeviceId(username),
           'device_name': await _currentDeviceName(),
+          'device_info': await _currentDeviceInfo(),
           'up_total': up,
           'down_total': down,
         },

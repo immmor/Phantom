@@ -132,8 +132,6 @@ class _AboutViewState extends ConsumerState<AboutView>
                         _buildUpdateCard(outline),
                         const SizedBox(height: 12),
                         _buildConnectedDevicesCard(outline),
-                        const SizedBox(height: 12),
-                        _buildDeviceCard(outline),
                       ],
                     ),
                   ),
