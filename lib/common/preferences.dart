@@ -286,6 +286,17 @@ class Preferences {
     await preferences?.setBool('packsCollapsed', value);
   }
 
+  /// 自动下载新版本安装包，默认关闭
+  Future<bool> getAutoDownloadUpdate() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    return preferences?.getBool('autoDownloadUpdate') ?? false;
+  }
+
+  Future<void> setAutoDownloadUpdate(bool value) async {
+    final preferences = await sharedPreferencesCompleter.future;
+    await preferences?.setBool('autoDownloadUpdate', value);
+  }
+
   Future<Map<String, dynamic>?> getPricePlan() async {
     final preferences = await sharedPreferencesCompleter.future;
     final str = preferences?.getString('pricePlan');

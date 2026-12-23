@@ -24,6 +24,7 @@ class AboutView extends ConsumerStatefulWidget {
 class _AboutViewState extends ConsumerState<AboutView>
     with SingleTickerProviderStateMixin {
   bool _isCheckingUpdate = false;
+  bool _autoDownloadUpdate = false;
   late final AnimationController _rotateController;
 
   @override
@@ -33,6 +34,7 @@ class _AboutViewState extends ConsumerState<AboutView>
       vsync: this,
       duration: const Duration(seconds: 1),
     );
+    _loadAutoDownloadUpdate();
   }
 
   @override
@@ -41,13 +43,24 @@ class _AboutViewState extends ConsumerState<AboutView>
     super.dispose();
   }
 
+  Future<void> _loadAutoDownloadUpdate() async {
+    final value = await preferences.getAutoDownloadUpdate();
+    if (!mounted) return;
+    setState(() => _autoDownloadUpdate = value);
+  }
+
+  Future<void> _setAutoDownloadUpdate(bool value) async {
+    setState(() => _autoDownloadUpdate = value);
+    await preferences.setAutoDownloadUpdate(value);
+    if (value) _checkUpdate();
+  }
+
   Future<void> _checkUpdate() async {
     if (_isCheckingUpdate) return;
     setState(() => _isCheckingUpdate = true);
     _rotateController.repeat();
     try {
-      final data = await request.checkForUpdate();
-      await appController.checkUpdateResultHandle(data: data, isUser: true);
+      await appController.autoCheckUpdate(isUser: true);
     } finally {
       if (!mounted) return;
       _rotateController.stop();
@@ -112,9 +125,11 @@ class _AboutViewState extends ConsumerState<AboutView>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildBrandCard(accent),
+                        _buildBrandCard(),
                         const SizedBox(height: 12),
                         _buildDescCard(),
+                        const SizedBox(height: 12),
+                        _buildUpdateCard(outline),
                         const SizedBox(height: 12),
                         _buildConnectedDevicesCard(outline),
                         const SizedBox(height: 12),
@@ -131,7 +146,7 @@ class _AboutViewState extends ConsumerState<AboutView>
     );
   }
 
-  Widget _buildBrandCard(Color accent) {
+  Widget _buildBrandCard() {
     return GlassSurface(
       padding: const EdgeInsets.symmetric(vertical: 28),
       borderRadius: BorderRadius.circular(20),
@@ -159,26 +174,6 @@ class _AboutViewState extends ConsumerState<AboutView>
                 fontWeight: FontWeight.w600,
               ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  globalState.packageInfo.version,
-                  style: context.textTheme.bodyMedium?.copyWith(
-                    color: context.colorScheme.onSurfaceVariant.opacity80,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: _isCheckingUpdate ? null : _checkUpdate,
-                  child: RotationTransition(
-                    turns: _rotateController,
-                    child: Icon(Icons.refresh, size: 18, color: accent),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
         onEnterDeveloperMode: () {
@@ -187,6 +182,94 @@ class _AboutViewState extends ConsumerState<AboutView>
               .update((state) => state.copyWith(developerMode: true));
           context.showNotifier(appLocalizations.developerModeEnableTip);
         },
+      ),
+    );
+  }
+
+  Widget _buildUpdateCard(Color outline) {
+    return GlassSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      borderRadius: BorderRadius.circular(16),
+      blur: 18,
+      tintOpacity: 0.3,
+      borderOpacity: 0.6,
+      boxShadow: const [],
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.system_update_alt,
+                size: 16,
+                color: context.colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  globalState.packageInfo.version,
+                  style: context.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: _isCheckingUpdate ? null : _checkUpdate,
+                child: RotationTransition(
+                  turns: _rotateController,
+                  child: Icon(
+                    Icons.refresh,
+                    size: 18,
+                    color: context.colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(height: 1, color: outline.withValues(alpha: 0.1)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        appLocalizations.autoUpdate,
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        appLocalizations.autoDownloadUpdateDesc,
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: context.colorScheme.onSurfaceVariant.opacity80,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 42,
+                  height: 26,
+                  child: Transform.scale(
+                    scale: 0.8,
+                    child: Switch(
+                      value: _autoDownloadUpdate,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      onChanged: _setAutoDownloadUpdate,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

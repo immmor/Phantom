@@ -210,6 +210,7 @@ const _extra = <String, List<String>>{
   'openInstallerFailed': ['无法打开安装包：{path}', 'Cannot open installer: {path}', 'インストーラーを開けません：{path}', 'Не удалось открыть установщик: {path}', '설치 프로그램을 열 수 없습니다: {path}', 'No se puede abrir el instalador: {path}', 'Không thể mở trình cài đặt: {path}', 'تعذر فتح المُثبّت: {path}'],
   'openInstallerManual': ['请手动打开：{path}', 'Please open manually: {path}', '手動で開いてください：{path}', 'Откройте вручную: {path}', '수동으로 열어 주세요: {path}', 'Ábrelo manualmente: {path}', 'Vui lòng mở thủ công: {path}', 'يرجى الفتح يدويًا: {path}'],
   'forceUpdateTitle': ['强制更新', 'Mandatory update', '強制アップデート', 'Обязательное обновление', '강제 업데이트', 'Actualización obligatoria', 'Cập nhật bắt buộc', 'تحديث إلزامي'],
+  'autoDownloadUpdateDesc': ['发现新版本时自动下载安装包', 'Download the installer automatically when a newer version is available', '新しいバージョンがある場合に自動でインストーラーをダウンロード', 'Автоматически загружать установщик при появлении новой версии', '새 버전이 있으면 설치 파일을 자동으로 다운로드', 'Descargar el instalador automáticamente cuando haya una versión nueva', 'Tự động tải trình cài đặt khi có phiên bản mới', 'تنزيل حزمة التثبيت تلقائيًا عند توفر إصدار أحدث'],
 };
 
 extension AppLocalizationsExtra on AppLocalizations {
@@ -386,4 +387,6 @@ extension AppLocalizationsExtra on AppLocalizations {
       _tr('openInstallerManual').replaceAll('{path}', path);
 
   String get forceUpdateTitle => _tr('forceUpdateTitle');
+
+  String get autoDownloadUpdateDesc => _tr('autoDownloadUpdateDesc');
 }

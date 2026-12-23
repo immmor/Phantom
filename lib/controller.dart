@@ -140,9 +140,18 @@ extension InitControllerExt on AppController {
     }
   }
 
-  Future<void> autoCheckUpdate() async {
+  Future<void> autoCheckUpdate({bool isUser = false}) async {
     final res = await request.checkForUpdate();
-    checkUpdateResultHandle(data: res);
+    if (res != null && await preferences.getAutoDownloadUpdate()) {
+      final latestVersion = res['latestVersion']?.toString() ?? '';
+      final downloadUrl = res['downloadUrl']?.toString() ?? '';
+      if (downloadUrl.isNotEmpty &&
+          _isVersionOlder(globalState.packageInfo.version, latestVersion)) {
+        await _downloadUpdate(downloadUrl);
+        return;
+      }
+    }
+    await checkUpdateResultHandle(data: res, isUser: isUser);
   }
 
   OverlayEntry _showDownloadRing(ValueNotifier<double?> progress) {
@@ -644,6 +653,25 @@ extension InitControllerExt on AppController {
       );
     }
   }
+}
+
+bool _isVersionOlder(String current, String latest) {
+  List<int> parts(String version) => version
+      .split(RegExp(r'\D+'))
+      .where((part) => part.isNotEmpty)
+      .map((part) => int.tryParse(part) ?? 0)
+      .toList();
+  final currentParts = parts(current);
+  final latestParts = parts(latest);
+  final length = currentParts.length > latestParts.length
+      ? currentParts.length
+      : latestParts.length;
+  for (var i = 0; i < length; i++) {
+    final a = i < currentParts.length ? currentParts[i] : 0;
+    final b = i < latestParts.length ? latestParts[i] : 0;
+    if (a != b) return a < b;
+  }
+  return false;
 }
 
 extension StateControllerExt on AppController {
