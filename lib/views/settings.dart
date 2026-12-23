@@ -144,9 +144,9 @@ class _UpdateDownloadButton extends StatelessWidget {
       valueListenable: updateDownloadProgress,
       builder: (_, progress, __) {
         if (progress == null) return const SizedBox.shrink();
-        return const Transform.translate(
-          offset: Offset(12, 0),
-          child: SizedBox(
+        return Transform.translate(
+          offset: const Offset(12, 0),
+          child: const SizedBox(
             width: 48,
             height: 48,
             child: Center(child: UpdateDownloadProgress()),
