@@ -206,7 +206,7 @@ class _AboutViewState extends ConsumerState<AboutView>
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  globalState.packageInfo.version,
+                  '${appLocalizations.currentVersion}: ${globalState.packageInfo.version}',
                   style: context.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
