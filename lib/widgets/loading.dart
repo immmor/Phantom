@@ -11,13 +11,28 @@ class UpdateDownloadProgress extends StatelessWidget {
       valueListenable: updateDownloadProgress,
       builder: (_, progress, __) {
         if (progress == null) return const SizedBox.shrink();
+        final color = context.colorScheme.primary;
         return SizedBox(
           width: 24,
           height: 24,
-          child: CircularProgressIndicator(
-            value: progress,
-            strokeWidth: 2.5,
-            color: context.colorScheme.primary,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CircularProgressIndicator(
+                value: progress.clamp(0.0, 1.0).toDouble(),
+                strokeWidth: 2.5,
+                color: color,
+              ),
+              Text(
+                '${(progress * 100).round()}',
+                style: context.textTheme.labelSmall?.copyWith(
+                  fontSize: 8,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ],
           ),
         );
       },
