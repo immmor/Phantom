@@ -14,10 +14,25 @@ class UpdateDownloadProgress extends StatelessWidget {
         return SizedBox(
           width: 24,
           height: 24,
-          child: CircularProgressIndicator(
-            value: progress,
-            strokeWidth: 2.5,
-            color: context.colorScheme.primary,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CircularProgressIndicator(
+                value: progress,
+                strokeWidth: 2.5,
+                color: context.colorScheme.primary,
+              ),
+              Text(
+                '${(progress * 100).round()}',
+                style: TextStyle(
+                  fontSize: 8,
+                  height: 1,
+                  fontWeight: FontWeight.w600,
+                  color: context.colorScheme.primary,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ],
           ),
         );
       },
