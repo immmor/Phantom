@@ -153,7 +153,7 @@
   "checkUpdate": "Проверить обновления",
   "discoverNewVersion": "Обнаружена новая версия",
   "checkUpdateError": "Текущее приложение уже является последней версией",
-  "goDownload": "Перейти к загрузке",
+  "goDownload": "Скачать",
   "unknown": "Неизвестно",
   "geoData": "Геоданные",
   "externalResources": "Внешние ресурсы",

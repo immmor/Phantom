@@ -1129,10 +1129,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Go to download`
+  /// `Download`
   String get goDownload {
     return Intl.message(
-      'Go to download',
+      'Download',
       name: 'goDownload',
       desc: '',
       args: [],

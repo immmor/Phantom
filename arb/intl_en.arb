@@ -147,7 +147,7 @@
   "checkUpdate": "Check for updates",
   "discoverNewVersion": "Discover the new version",
   "checkUpdateError": "The current application is already the latest version",
-  "goDownload": "Go to download",
+  "goDownload": "Download",
   "unknown": "Unknown",
   "geoData": "GeoData",
   "externalResources": "External resources",

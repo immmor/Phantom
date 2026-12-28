@@ -265,7 +265,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "global": MessageLookupByLibrary.simpleMessage("全局"),
     "home": MessageLookupByLibrary.simpleMessage("首页"),
     "go": MessageLookupByLibrary.simpleMessage("前往"),
-    "goDownload": MessageLookupByLibrary.simpleMessage("前往下载"),
+    "goDownload": MessageLookupByLibrary.simpleMessage("下载"),
     "goToConfigureScript": MessageLookupByLibrary.simpleMessage("前往配置脚本"),
     "hasCacheChange": MessageLookupByLibrary.simpleMessage("是否缓存修改"),
     "host": MessageLookupByLibrary.simpleMessage("主机"),

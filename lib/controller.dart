@@ -7,6 +7,7 @@ import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/dialog.dart';
+import 'package:fl_clash/widgets/loading.dart';
 import 'package:fl_clash/widgets/user_card.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -532,37 +533,98 @@ extension InitControllerExt on AppController {
       final downloadUrl = data['downloadUrl']?.toString() ?? '';
       final forceUpdate = data['forceUpdate'] == true;
       final textTheme = _context.textTheme;
-      final res = await globalState.showMessage(
-        title: forceUpdate
-            ? appLocalizations.forceUpdateTitle
-            : appLocalizations.discoverNewVersion,
-        message: TextSpan(
-          text: '$latestVersion \n',
-          style: textTheme.headlineSmall,
-          children: [
-            TextSpan(text: '\n', style: textTheme.bodyMedium),
-            for (final submit in submits)
-              TextSpan(
-                text: '- ${appLocalizations.localizeChangelog(submit)} \n',
-                style: textTheme.bodyMedium,
-              ),
-          ],
-        ),
-        confirmText: appLocalizations.goDownload,
-        cancelText: isUser ? null : appLocalizations.later,
-        cancelable: !forceUpdate,
+      await globalState.showCommonDialog<bool>(
         dismissible: !forceUpdate,
-        onConfirm: forceUpdate
-            ? () {
-                if (downloadUrl.isNotEmpty) {
-                  _downloadUpdate(downloadUrl);
-                }
+        child: Builder(
+          builder: (dialogContext) {
+            var started = updateDownloadProgress.value != null;
+            void handleProgressChanged() {
+              if (updateDownloadProgress.value != null) {
+                started = true;
+                return;
               }
-            : null,
+              if (!started) return;
+              updateDownloadProgress.removeListener(handleProgressChanged);
+              if (dialogContext.mounted) {
+                Navigator.of(dialogContext).pop(false);
+              }
+            }
+
+            updateDownloadProgress.addListener(handleProgressChanged);
+            return CommonDialog(
+              title: forceUpdate
+                  ? appLocalizations.forceUpdateTitle
+                  : appLocalizations.discoverNewVersion,
+              actions: [
+                if (!forceUpdate)
+                  TextButton(
+                    onPressed: () {
+                      updateDownloadProgress.removeListener(
+                        handleProgressChanged,
+                      );
+                      Navigator.of(dialogContext).pop(false);
+                    },
+                    child: Text(
+                      isUser ? appLocalizations.cancel : appLocalizations.later,
+                      style: const TextStyle(decoration: TextDecoration.none),
+                    ),
+                  ),
+                ValueListenableBuilder<double?>(
+                  valueListenable: updateDownloadProgress,
+                  builder: (_, progress, __) => TextButton(
+                    onPressed: progress != null
+                        ? null
+                        : () {
+                            if (downloadUrl.isEmpty) return;
+                            started = true;
+                            _downloadUpdate(downloadUrl);
+                          },
+                    child: progress != null
+                        ? const SizedBox(
+                            width: 48,
+                            height: 24,
+                            child: Center(child: UpdateDownloadProgress()),
+                          )
+                        : Text(
+                            appLocalizations.goDownload,
+                            style: const TextStyle(
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+              child: Container(
+                width: 300,
+                constraints: const BoxConstraints(maxHeight: 200),
+                child: SingleChildScrollView(
+                  child: SelectableText.rich(
+                    TextSpan(
+                      style: textTheme.labelLarge,
+                      children: [
+                        TextSpan(
+                          text: '$latestVersion \n',
+                          style: textTheme.headlineSmall,
+                          children: [
+                            TextSpan(text: '\n', style: textTheme.bodyMedium),
+                            for (final submit in submits)
+                              TextSpan(
+                                text:
+                                    '- ${appLocalizations.localizeChangelog(submit)} \n',
+                                style: textTheme.bodyMedium,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    style: const TextStyle(overflow: TextOverflow.visible),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
       );
-      if (res == true && downloadUrl.isNotEmpty) {
-        _downloadUpdate(downloadUrl);
-      }
     } else if (isUser) {
       globalState.showMessage(
         title: appLocalizations.checkUpdate,
