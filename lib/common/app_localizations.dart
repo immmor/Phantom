@@ -212,6 +212,7 @@ const _extra = <String, List<String>>{
   'forceUpdateTitle': ['强制更新', 'Mandatory update', '強制アップデート', 'Обязательное обновление', '강제 업데이트', 'Actualización obligatoria', 'Cập nhật bắt buộc', 'تحديث إلزامي'],
   'autoDownloadUpdateDesc': ['发现新版本时自动下载安装包', 'Download the installer automatically when a newer version is available', '新しいバージョンがある場合に自動でインストーラーをダウンロード', 'Автоматически загружать установщик при появлении новой версии', '새 버전이 있으면 설치 파일을 자동으로 다운로드', 'Descargar el instalador automáticamente cuando haya una versión nueva', 'Tự động tải trình cài đặt khi có phiên bản mới', 'تنزيل حزمة التثبيت تلقائيًا عند توفر إصدار أحدث'],
   'currentVersion': ['当前版本', 'Current version', '現在のバージョン', 'Текущая версия', '현재 버전', 'Versión actual', 'Phiên bản hiện tại', 'الإصدار الحالي'],
+  'tunnel': ['隧道', 'Tunnel', 'トンネル', 'Туннель', '터널', 'Túnel', 'Đường hầm', 'نفق'],
 };
 
 extension AppLocalizationsExtra on AppLocalizations {
@@ -392,4 +393,6 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get autoDownloadUpdateDesc => _tr('autoDownloadUpdateDesc');
 
   String get currentVersion => _tr('currentVersion');
+
+  String get tunnel => _tr('tunnel');
 }

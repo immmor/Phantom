@@ -573,9 +573,9 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
             width: 1,
           ),
         ),
-        child: Text(
-          '隧道',
-          style: TextStyle(
+          child: Text(
+            appLocalizations.tunnel,
+            style: TextStyle(
             fontSize: 12.5,
             fontWeight: tunEnable ? FontWeight.w600 : FontWeight.w400,
             color: color,
