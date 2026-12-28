@@ -473,6 +473,13 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
+              _buildTunnelChip(accent, outline),
+              Container(
+                width: 1,
+                height: 22,
+                margin: const EdgeInsets.symmetric(horizontal: 8),
+                color: outline.withValues(alpha: 0.12),
+              ),
               Expanded(
                 child: _modeChip(
                   appLocalizations.direct,
@@ -534,6 +541,47 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
           ),
         ),
       ],
+    );
+  }
+
+  /// 隧道模式：默认关闭，关闭时使用系统代理；开启隧道时关闭系统代理
+  Widget _buildTunnelChip(Color accent, Color outline) {
+    final tunEnable = ref.watch(
+      patchClashConfigProvider.select((s) => s.tun.enable),
+    );
+    final color = tunEnable ? accent : context.colorScheme.onSurfaceVariant;
+    return GestureDetector(
+      onTap: () {
+        ref
+            .read(patchClashConfigProvider.notifier)
+            .update((s) => s.copyWith.tun(enable: !tunEnable));
+        ref
+            .read(networkSettingProvider.notifier)
+            .update((s) => s.copyWith(systemProxy: tunEnable));
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: tunEnable ? accent.withValues(alpha: 0.1) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: tunEnable
+                ? accent.withValues(alpha: 0.35)
+                : outline.withValues(alpha: 0.1),
+            width: 1,
+          ),
+        ),
+        child: Text(
+          '隧道',
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: tunEnable ? FontWeight.w600 : FontWeight.w400,
+            color: color,
+          ),
+        ),
+      ),
     );
   }
 
