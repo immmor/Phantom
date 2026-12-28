@@ -420,7 +420,10 @@ extension InitControllerExt on AppController {
     return true;
   }
 
-  Future<void> _downloadUpdate(String url) async {
+  Future<void> _downloadUpdate(
+    String url, {
+    ValueChanged<String>? onDownloaded,
+  }) async {
     if (_isDownloadingUpdate) return;
     _isDownloadingUpdate = true;
     final colorScheme = Theme.of(_context).colorScheme;
@@ -444,6 +447,10 @@ extension InitControllerExt on AppController {
         await File(tempPath).rename(savePath);
       }
       updateDownloadProgress.value = null;
+      if (onDownloaded != null) {
+        onDownloaded(savePath);
+        return;
+      }
       TextStyle buttonText(Color color) => TextStyle(
             color: color,
             decoration: TextDecoration.none,
@@ -538,6 +545,7 @@ extension InitControllerExt on AppController {
         child: Builder(
           builder: (dialogContext) {
             var started = updateDownloadProgress.value != null;
+            final downloadedPath = ValueNotifier<String?>(null);
             void handleProgressChanged() {
               if (updateDownloadProgress.value != null) {
                 started = true;
@@ -545,9 +553,8 @@ extension InitControllerExt on AppController {
               }
               if (!started) return;
               updateDownloadProgress.removeListener(handleProgressChanged);
-              if (dialogContext.mounted) {
-                Navigator.of(dialogContext).pop(false);
-              }
+              if (forceUpdate || !dialogContext.mounted) return;
+              Navigator.of(dialogContext).pop(false);
             }
 
             updateDownloadProgress.addListener(handleProgressChanged);
@@ -569,29 +576,54 @@ extension InitControllerExt on AppController {
                       style: const TextStyle(decoration: TextDecoration.none),
                     ),
                   ),
-                ValueListenableBuilder<double?>(
-                  valueListenable: updateDownloadProgress,
-                  builder: (_, progress, __) => TextButton(
-                    onPressed: progress != null
-                        ? null
-                        : () {
-                            if (downloadUrl.isEmpty) return;
-                            started = true;
-                            _downloadUpdate(downloadUrl);
-                          },
-                    child: progress != null
-                        ? const SizedBox(
-                            width: 48,
-                            height: 24,
-                            child: Center(child: UpdateDownloadProgress()),
-                          )
-                        : Text(
-                            appLocalizations.goDownload,
-                            style: const TextStyle(
-                              decoration: TextDecoration.none,
+                ListenableBuilder(
+                  listenable: Listenable.merge([
+                    downloadedPath,
+                    updateDownloadProgress,
+                  ]),
+                  builder: (_, __) {
+                    final savedPath = downloadedPath.value;
+                    final progress = updateDownloadProgress.value;
+                    return TextButton(
+                      onPressed: savedPath != null
+                          ? () {
+                              _restartUpdate(savedPath);
+                            }
+                          : progress != null
+                          ? null
+                          : () {
+                              if (downloadUrl.isEmpty) return;
+                              started = true;
+                              _downloadUpdate(
+                                downloadUrl,
+                                onDownloaded: forceUpdate
+                                    ? (path) {
+                                        downloadedPath.value = path;
+                                      }
+                                    : null,
+                              );
+                            },
+                      child: savedPath != null
+                          ? Text(
+                              appLocalizations.restartUpdate,
+                              style: const TextStyle(
+                                decoration: TextDecoration.none,
+                              ),
+                            )
+                          : progress != null
+                          ? const SizedBox(
+                              width: 48,
+                              height: 24,
+                              child: Center(child: UpdateDownloadProgress()),
+                            )
+                          : Text(
+                              appLocalizations.goDownload,
+                              style: const TextStyle(
+                                decoration: TextDecoration.none,
+                              ),
                             ),
-                          ),
-                  ),
+                    );
+                  },
                 ),
               ],
               child: Container(
