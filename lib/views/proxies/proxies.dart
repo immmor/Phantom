@@ -64,7 +64,8 @@ class _ProxiesViewState extends ConsumerState<ProxiesView>
                     await appController.updateProfile(p);
                   }
                 }
-                await appController.updateGroups();
+                // 立即重载内核配置，避免 debounce 延迟导致刷新后仍显示旧节点
+                await appController.applyProfile(force: true, silence: true);
               }, tag: LoadingTag.proxies);
             } finally {
               if (mounted) _setManualRefreshing(false);

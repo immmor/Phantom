@@ -59,6 +59,7 @@ class Request {
 
   late final Dio dio;
   late final Dio _clashDio;
+  late final Dio _directDio;
   String? userAgent;
 
   Request() {
@@ -74,14 +75,53 @@ class Request {
         return client;
       },
     );
+    // 内置订阅必须直连：代理开启时旧节点可能已失效，走核心代理会拉不到最新订阅
+    _directDio = Dio();
+    _directDio.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: () {
+        final client = HttpClient();
+        client.findProxy = (_) => 'DIRECT';
+        return client;
+      },
+    );
   }
 
   Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    final isBuiltin = uri?.host == 'api.funbua.uk';
+    final options = Options(
+      responseType: ResponseType.bytes,
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 15),
+      headers: isBuiltin ? {'Cache-Control': 'no-cache'} : null,
+    );
     try {
-      return await _clashDio.get<Uint8List>(
-        url,
-        options: Options(responseType: ResponseType.bytes),
-      );
+      if (!isBuiltin) {
+        return await _clashDio.get<Uint8List>(url, options: options);
+      }
+      // 当前节点不可用时走核心代理必定超时，直连并重试一次以应对偶发抖动
+      DioException? lastError;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final requestUrl = uri!.replace(
+          queryParameters: {
+            ...uri.queryParameters,
+            '_t': DateTime.now().millisecondsSinceEpoch.toString(),
+          },
+        ).toString();
+        try {
+          return await _directDio.get<Uint8List>(
+            requestUrl,
+            options: options,
+          );
+        } on DioException catch (e) {
+          lastError = e;
+          commonPrint.log(
+            'getFileResponseForUrl direct attempt ${attempt + 1} error $e',
+            logLevel: LogLevel.warning,
+          );
+        }
+      }
+      throw lastError!;
     } catch (e) {
       commonPrint.log('getFileResponseForUrl error ${e.toString()}');
       if (e is DioException) {
