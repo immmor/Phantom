@@ -39,9 +39,7 @@ else
 fi
 
 echo "==> 提交改动"
-# 不用 git add .：避免把未跟踪的 core 目录（体积很大）一起提交
-git add -u
-git add push.sh .github/workflows/build.yaml worker.js pubspec.yaml 2>/dev/null || true
+git add .
 if git diff --cached --quiet; then
   echo "==> 没有需要提交的改动（强制更新版本不会生效，仍为上次值）"
 else
