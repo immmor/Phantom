@@ -9,7 +9,7 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'theme.dart';
+import 'app_theme_view.dart';
 
 class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
@@ -114,6 +114,8 @@ class SettingsView extends ConsumerWidget {
       child: Column(
         children: [
           const _LocaleItem(),
+          _buildHairline(outline),
+          const _ThemeItem(),
           _buildHairline(outline),
           if (system.isAndroid) ...[
             const _AccessItem(),
@@ -247,10 +249,15 @@ class _ThemeItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const Icon(Icons.style),
-      title: Text(context.appLocalizations.theme),
-      delegate: OpenDelegate(widget: const ThemeView()),
+    return ValueListenableBuilder<String>(
+      valueListenable: appThemeIdNotifier,
+      builder: (_, __, ___) {
+        return ListItem.open(
+          leading: const Icon(Icons.palette_outlined),
+          title: Text(context.appLocalizations.theme),
+          delegate: OpenDelegate(widget: const AppThemeView()),
+        );
+      },
     );
   }
 }

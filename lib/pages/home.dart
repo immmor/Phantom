@@ -325,17 +325,29 @@ class _GlassBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: Container(
+    return ValueListenableBuilder<String>(
+      valueListenable: appThemeIdNotifier,
+      builder: (_, __, ___) {
+        final style = activeTheme;
+        final blur = style.navBlur;
+        final topBorder = style.navTopBorder(context.colorScheme);
+        final nav = Container(
           decoration: BoxDecoration(
             color: context.colorScheme.surfaceContainerHigh
                 .withValues(alpha: 0.9),
+            border: topBorder == null ? null : Border(top: topBorder),
           ),
           child: child,
-        ),
-      ),
+        );
+        return ClipRect(
+          child: blur == 0
+              ? nav
+              : BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                  child: nav,
+                ),
+        );
+      },
     );
   }
 }

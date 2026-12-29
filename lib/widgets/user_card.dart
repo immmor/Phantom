@@ -370,9 +370,60 @@ Future<Profile?> addProfileDirect(
   }
 }
 
-/// 高级感配色：VIP 采用香槟金，普通用户采用中性灰，整体在浅色主题下保持克制。
+/// 瑞士极简卡片配色常量（其余主题由 UserCardTheme 提供）。
 const Color _gold = Color(0xFFD4AF37);
 const Color _goldDark = Color(0xFFB8860B);
+
+/// 个人信息卡片的主题外观代理：全部委托给当前主题的 UserCardTheme。
+class _UserCardStyle {
+  final BuildContext context;
+  final bool isVip;
+
+  _UserCardStyle(this.context, this.isVip);
+
+  UserCardTheme get _t => activeTheme.userCard(context.colorScheme);
+  ColorScheme get scheme => context.colorScheme;
+
+  Color get accent => _t.accent(isVip);
+  Color get accentDeep => _t.accentDeep(isVip);
+  Color get labelColor => _t.labelColor(isVip);
+  Color get badgeForeground => _t.badgeForeground(isVip);
+  Color get onAccent => _t.onAccent();
+  Color checkInFg(bool checked) => _t.checkInForeground(checked);
+  BoxDecoration checkInDeco(bool checked) => _t.checkInDecoration(checked);
+  Color messageFg(bool hasUnread) => _t.messageForeground(hasUnread);
+  BoxDecoration messageDeco(bool hasUnread) =>
+      _t.messageDecoration(hasUnread);
+  Color valueColor(Color accent) => _t.valueColor(accent, isVip);
+
+  Color get sheetAccent => _t.sheetAccent(isVip);
+  Color get sheetOnAccent => _t.sheetOnAccent();
+  Color get sheetTitleColor => _t.sheetTitleColor(isVip);
+  Color get sheetBalanceColor => _t.sheetBalanceColor(isVip);
+  Color get sheetRechargeColor => _t.sheetRechargeColor();
+  Color get sheetOnRecharge => _t.sheetOnRecharge();
+  Color get sheetHandleColor => _t.sheetHandleColor();
+  Color? get dividerColor => _t.dividerColor();
+  Color? get sheetBackgroundColor => _t.sheetBackgroundColor();
+  ShapeBorder? get sheetShape => _t.sheetShape();
+  Color get packPriceColor => _t.packPriceColor();
+
+  BorderRadius get outerRadius => _t.outerRadius;
+  BorderRadius get sectionRadius => _t.sectionRadius;
+  BorderRadius get chipRadius => _t.chipRadius;
+  BorderRadius get badgeRadius => _t.badgeRadius;
+  BorderRadius get actionRadius => _t.actionRadius;
+  BorderRadius get renewRadius => _t.renewRadius;
+
+  BoxDecoration outerDecoration() => _t.outerDecoration(isVip);
+  BoxDecoration? sectionDecoration() => _t.sectionDecoration(isVip);
+  BoxDecoration chipDecoration() => _t.chipDecoration(isVip);
+  BoxDecoration badgeDecoration() => _t.badgeDecoration(isVip);
+  BoxDecoration actionDecoration(Color swissColor) =>
+      _t.actionDecoration(swissColor);
+  BoxDecoration renewDecoration() => _t.renewDecoration(isVip);
+  BoxDecoration packDecoration() => _t.packDecoration();
+}
 
 class _TrafficPackOption {
   final int gb;
@@ -944,7 +995,8 @@ class _AutoRenewButtonState extends State<_AutoRenewButton> {
     return ValueListenableBuilder<bool>(
       valueListenable: autoRenewEnabled,
       builder: (context, enabled, _) {
-        final primary = context.colorScheme.primary;
+        final card = activeTheme.userCard(context.colorScheme);
+        final color = card.autoRenewColor(enabled);
         return OutlinedButton.icon(
           onPressed: _loading ? null : () => _toggle(!enabled),
           icon: _loading
@@ -962,13 +1014,12 @@ class _AutoRenewButtonState extends State<_AutoRenewButton> {
             style: const TextStyle(fontSize: 12),
           ),
           style: OutlinedButton.styleFrom(
-            foregroundColor: enabled ? Colors.green : primary,
+            foregroundColor: color,
             side: BorderSide(
-              color: enabled ? Colors.green : primary.withValues(alpha: 0.35),
+              color: color,
             ),
-            backgroundColor: enabled
-                ? Colors.green.withValues(alpha: 0.08)
-                : null,
+            backgroundColor: card.autoRenewBackground(enabled),
+            shape: RoundedRectangleBorder(borderRadius: card.chipRadius),
             minimumSize: const Size(0, 44),
           ),
         );
@@ -1027,7 +1078,15 @@ class RenewButton extends ConsumerWidget {
               }
             }
           },
-          style: ElevatedButton.styleFrom(backgroundColor: isVip ? Colors.green : Colors.blue, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14), minimumSize: const Size(0, 44)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: activeTheme.userCard(context.colorScheme).sheetAccent(isVip),
+            foregroundColor: activeTheme.userCard(context.colorScheme).sheetOnAccent(),
+            shape: RoundedRectangleBorder(
+              borderRadius: activeTheme.userCard(context.colorScheme).chipRadius,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+            minimumSize: const Size(0, 44),
+          ),
           child: Text('${duration == 365 ? appLocalizations.annualPlan : appLocalizations.monthlyPlan} ¥$price', style: const TextStyle(fontSize: 12)),
         );
       },
@@ -1257,13 +1316,15 @@ class _FreeTrafficCardState extends State<_FreeTrafficCard> {
         final exhausted = used >= limit;
         final accent =
             exhausted ? context.colorScheme.error : context.colorScheme.primary;
+        final style = _UserCardStyle(context, false);
         return Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            color: context.colorScheme.surfaceContainer.withOpacity(0.6),
-            border: Border.all(color: accent.withOpacity(0.18)),
-          ),
+          decoration: style.sectionDecoration() ??
+              BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                color: context.colorScheme.surfaceContainer.withOpacity(0.6),
+                border: Border.all(color: accent.withOpacity(0.18)),
+              ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1407,29 +1468,30 @@ class _VipTrafficCardState extends State<_VipTrafficCard> {
           final progress =
               maxBytes > 0 ? (usedBytes / maxBytes).clamp(0.0, 1.0) : 0.0;
           final percent = (progress * 100).toStringAsFixed(1);
-          final accent =
-              userInfo.isVip ? _goldDark : context.colorScheme.primary;
+          final cardStyle = _UserCardStyle(context, userInfo.isVip);
+          final accent = cardStyle.accentDeep;
           return Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: LinearGradient(
-                colors: userInfo.isVip
-                    ? [
-                        _gold.withOpacity(0.12),
-                        _gold.withOpacity(0.04),
-                      ]
-                    : [
-                        context.colorScheme.primary.withOpacity(0.10),
-                        Colors.indigo.withOpacity(0.05),
-                      ],
-              ),
-              border: Border.all(
-                color: userInfo.isVip
-                    ? _gold.withOpacity(0.30)
-                    : context.colorScheme.primary.withOpacity(0.12),
-              ),
-            ),
+            decoration: cardStyle.sectionDecoration() ??
+                BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(
+                    colors: userInfo.isVip
+                        ? [
+                            _gold.withOpacity(0.12),
+                            _gold.withOpacity(0.04),
+                          ]
+                        : [
+                            context.colorScheme.primary.withOpacity(0.10),
+                            Colors.indigo.withOpacity(0.05),
+                          ],
+                  ),
+                  border: Border.all(
+                    color: userInfo.isVip
+                        ? _gold.withOpacity(0.30)
+                        : context.colorScheme.primary.withOpacity(0.12),
+                  ),
+                ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1556,19 +1618,7 @@ class _VipTrafficCardState extends State<_VipTrafficCard> {
                               horizontal: 10,
                               vertical: 7,
                             ),
-                            decoration: BoxDecoration(
-                              color: userInfo.isVip
-                                  ? _gold.withOpacity(0.08)
-                                  : context.colorScheme.surface
-                                      .withOpacity(0.55),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: userInfo.isVip
-                                    ? _gold.withOpacity(0.20)
-                                    : context.colorScheme.outline
-                                        .withOpacity(0.12),
-                              ),
-                            ),
+                            decoration: cardStyle.chipDecoration(),
                             child: Row(
                               children: [
                                 Icon(
@@ -1581,15 +1631,12 @@ class _VipTrafficCardState extends State<_VipTrafficCard> {
                                   appLocalizations.trafficResetTime,
                                   maxLines: 1,
                                   softWrap: false,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall
-                                      ?.copyWith(
-                                        color: userInfo.isVip
-                                            ? _goldDark
-                                            : context.colorScheme
-                                                .onSurfaceVariant,
-                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: cardStyle.labelColor,
+                                          ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -1638,6 +1685,13 @@ class UserCardWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return ValueListenableBuilder<String>(
+      valueListenable: appThemeIdNotifier,
+      builder: (_, __, ___) => _build(context, ref),
+    );
+  }
+
+  Widget _build(BuildContext context, WidgetRef ref) {
     final userInfoAsync = ref.watch(phantomHomeProvider);
 
     return userInfoAsync.when(
@@ -1652,16 +1706,18 @@ class UserCardWidget extends ConsumerWidget {
   }
 
   static Widget _buildNotLoggedIn(BuildContext context) {
+    final style = _UserCardStyle(context, false);
     return Container(
       height: 200,
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: context.colorScheme.surfaceContainerHighest.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: context.colorScheme.outline.withOpacity(0.2),
-        ),
-      ),
+      decoration: style.sectionDecoration() ??
+          BoxDecoration(
+            color: context.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+            borderRadius: style.sectionRadius,
+            border: Border.all(
+              color: context.colorScheme.outline.withOpacity(0.2),
+            ),
+          ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -1689,6 +1745,7 @@ class UserCardWidget extends ConsumerWidget {
         final lastCheckInDateAsync = ref.watch(lastCheckInDateProvider);
         final DateTime? lastCheckInDate = lastCheckInDateAsync.value;
         final isTodayChecked = lastCheckInDate != null && _isToday(lastCheckInDate);
+        final cardStyle = _UserCardStyle(context, userInfo.isVip);
 
         return Column(
           children: [
@@ -1698,29 +1755,7 @@ class UserCardWidget extends ConsumerWidget {
                 curve: Curves.easeInOut,
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: userInfo.isVip
-                        ? [
-                            const Color(0xFFFFF8E6),
-                            const Color(0xFFFFFFFF),
-                            const Color(0xFFF6EFDA),
-                          ]
-                        : [
-                            context.colorScheme.surfaceContainerHighest,
-                            context.colorScheme.surfaceContainer,
-                          ],
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: userInfo.isVip
-                        ? _gold.withOpacity(0.38)
-                        : context.colorScheme.outline.withOpacity(0.18),
-                    width: 1.5,
-                  ),
-                ),
+                decoration: cardStyle.outerDecoration(),
                 child: StaggeredCard(
                   mainAxisAlignment: MainAxisAlignment.center,
                   gap: 14,
@@ -1760,43 +1795,13 @@ class UserCardWidget extends ConsumerWidget {
                                         horizontal: 10,
                                         vertical: 4,
                                       ),
-                                      decoration: BoxDecoration(
-                                        gradient: userInfo.isVip
-                                            ? const LinearGradient(
-                                                colors: [_gold, _goldDark],
-                                              )
-                                            : null,
-                                        color: userInfo.isVip
-                                            ? null
-                                            : context
-                                                .colorScheme.surfaceContainer,
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: userInfo.isVip
-                                            ? null
-                                            : Border.all(
-                                                color: context
-                                                    .colorScheme.outline
-                                                    .withOpacity(0.3),
-                                              ),
-                                        boxShadow: userInfo.isVip
-                                            ? [
-                                                BoxShadow(
-                                                  color: _gold.withOpacity(0.35),
-                                                  blurRadius: 12,
-                                                  offset: const Offset(0, 3),
-                                                ),
-                                              ]
-                                            : null,
-                                      ),
+                                      decoration: cardStyle.badgeDecoration(),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(
                                             Icons.diamond,
-                                            color: userInfo.isVip
-                                                ? Colors.white
-                                                : context.colorScheme
-                                                    .onSurfaceVariant,
+                                            color: cardStyle.badgeForeground,
                                             size: 14,
                                           ),
                                           const SizedBox(width: 4),
@@ -1805,10 +1810,7 @@ class UserCardWidget extends ConsumerWidget {
                                                 ? appLocalizations.vipLabel
                                                 : appLocalizations.normal,
                                             style: TextStyle(
-                                              color: userInfo.isVip
-                                                  ? Colors.white
-                                                  : context.colorScheme
-                                                      .onSurfaceVariant,
+                                              color: cardStyle.badgeForeground,
                                               fontSize: 12,
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -1861,31 +1863,30 @@ class UserCardWidget extends ConsumerWidget {
       builder: (_, loading, __) {
         // 始终允许点击：本地日期可能被旧版本写入但服务端并未签到，
         // 让服务端判定是否重复，同时可顺带刷新已过期的免费节点。
+        final style = _UserCardStyle(context, false);
+        final foreground = style.checkInFg(isTodayChecked);
         return TapScale(
           onTap: loading ? null : () => _handleCheckIn(context, ref),
           child: Container(
             height: 28,
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: isTodayChecked ? Colors.grey : Colors.orange,
-              borderRadius: BorderRadius.circular(20),
-            ),
+            decoration: style.checkInDeco(isTodayChecked),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (loading)
-                  const SizedBox(
+                  SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: foreground,
                     ),
                   )
                 else
                   Icon(
                     isTodayChecked ? Icons.check_circle : Icons.calendar_today,
-                    color: Colors.white,
+                    color: foreground,
                     size: 16,
                   ),
                 const SizedBox(width: 4),
@@ -1895,8 +1896,8 @@ class UserCardWidget extends ConsumerWidget {
                       : isTodayChecked
                           ? appLocalizations.checkedIn
                           : appLocalizations.checkIn,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: foreground,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1997,6 +1998,7 @@ class UserCardWidget extends ConsumerWidget {
     BuildContext context,
     String username,
   ) {
+    final style = _UserCardStyle(context, false);
     return TapScale(
       onTap: () {
         Navigator.of(context).push(
@@ -2010,13 +2012,10 @@ class UserCardWidget extends ConsumerWidget {
         child: Container(
           height: 28,
           width: 28,
-          decoration: BoxDecoration(
-            color: Colors.teal,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Icon(
+          decoration: style.actionDecoration(Colors.teal),
+          child: Icon(
             Icons.support_agent,
-            color: Colors.white,
+            color: style.onAccent,
             size: 16,
           ),
         ),
@@ -2028,6 +2027,8 @@ class UserCardWidget extends ConsumerWidget {
     final unreadCount =
         ref.watch(userMessagesProvider).value?['unreadCount'] ?? 0;
     final hasUnread = unreadCount > 0;
+    final style = _UserCardStyle(context, false);
+    final iconAccent = style.messageFg(hasUnread);
 
     return TapScale(
       onTap: () => _showMessagesBottomSheet(context, ref),
@@ -2039,13 +2040,10 @@ class UserCardWidget extends ConsumerWidget {
             Container(
               width: 28,
               height: 28,
-              decoration: BoxDecoration(
-                color: hasUnread ? Colors.orange : Colors.blue,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
+              decoration: style.messageDeco(hasUnread),
+              child: Icon(
                 Icons.message_outlined,
-                color: Colors.white,
+                color: iconAccent,
                 size: 16,
               ),
             ),
@@ -2079,9 +2077,11 @@ class UserCardWidget extends ConsumerWidget {
   }
 
   static void _showMessagesBottomSheet(BuildContext context, WidgetRef ref) {
+    final sheetStyle = _UserCardStyle(context, false);
     final markingAllRead = ValueNotifier<bool>(false);
     showModalBottomSheet(
       context: context,
+      backgroundColor: sheetStyle.sheetBackgroundColor,
       builder: (context) => Consumer(
         builder: (context, ref, _) {
           final messagesAsync = ref.watch(userMessagesProvider);
@@ -2116,7 +2116,7 @@ class UserCardWidget extends ConsumerWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey[300],
+                    color: sheetStyle.sheetHandleColor,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -2236,14 +2236,15 @@ class UserCardWidget extends ConsumerWidget {
     Color accent, {
     required bool vip,
   }) {
+    final cardStyle = _UserCardStyle(context, vip);
     final labelStyle =
         Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: vip ? _goldDark : context.colorScheme.onSurfaceVariant,
+              color: cardStyle.labelColor,
             ) ??
         const TextStyle();
     final valueStyle =
         Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: vip ? _goldDark : null,
+              color: cardStyle.valueColor(accent),
               fontWeight: FontWeight.w700,
             ) ??
         const TextStyle(fontWeight: FontWeight.w700);
@@ -2275,17 +2276,7 @@ class UserCardWidget extends ConsumerWidget {
             horizontal: 10,
             vertical: 8,
           ),
-          decoration: BoxDecoration(
-            color: vip
-                ? _gold.withOpacity(0.08)
-                : context.colorScheme.surface.withOpacity(0.55),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: vip
-                  ? _gold.withOpacity(0.20)
-                  : context.colorScheme.outline.withOpacity(0.12),
-            ),
-          ),
+          decoration: cardStyle.chipDecoration(),
           child: Row(
             children: [
               Icon(icon, size: iconSize, color: accent),
@@ -2331,25 +2322,19 @@ class UserCardWidget extends ConsumerWidget {
     PhantomUserInfo userInfo,
   ) {
     final vip = userInfo.isVip;
-    final primary = context.colorScheme.primary;
+    final cardStyle = _UserCardStyle(context, vip);
+    final primary = cardStyle.accent;
     return TapScale(
       onTap: () => _showVipBottomSheet(context, userInfo),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-        decoration: BoxDecoration(
-          gradient: vip ? const LinearGradient(colors: [_goldDark, _gold]) : null,
-          color: vip ? null : primary.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(14),
-          border: vip
-              ? null
-              : Border.all(color: primary.withValues(alpha: 0.35), width: 1),
-        ),
+        decoration: cardStyle.renewDecoration(),
         child: Text(
           context.appLocalizations.renew,
           style: TextStyle(
-            color: vip ? Colors.white : primary,
+            color: vip ? cardStyle.scheme.onPrimary : primary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -2406,15 +2391,19 @@ class UserCardWidget extends ConsumerWidget {
     // 打开弹窗时静默刷新余额和自动续费状态，成功后弹窗内会自动显示新值
     refreshUserBalance();
     refreshExtraTraffic();
+    final sheetStyle = _UserCardStyle(context, userInfo.isVip);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: sheetStyle.sheetBackgroundColor,
+      shape: sheetStyle.sheetShape,
       builder: (context) => Consumer(
         builder: (context, ref, _) {
           final userInfoAsync = ref.watch(phantomHomeProvider);
           return userInfoAsync.when(
             data: (updatedUserInfo) {
               final info = updatedUserInfo ?? userInfo;
+              final style = _UserCardStyle(context, info.isVip);
               return SafeArea(
                 child: _ScrollableSheet(
                   maxHeight: MediaQuery.sizeOf(context).height / 2,
@@ -2428,7 +2417,7 @@ class UserCardWidget extends ConsumerWidget {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.grey[300],
+                        color: style.sheetHandleColor,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -2438,7 +2427,7 @@ class UserCardWidget extends ConsumerWidget {
                       children: [
                         Icon(
                           info.isVip ? Icons.diamond : Icons.diamond_outlined,
-                          color: info.isVip ? Colors.green : Colors.grey,
+                          color: style.sheetTitleColor,
                           size: 24,
                         ),
                         const SizedBox(width: 8),
@@ -2449,7 +2438,7 @@ class UserCardWidget extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: info.isVip ? Colors.green : Colors.grey,
+                            color: style.sheetTitleColor,
                           ),
                         ),
                       ],
@@ -2463,29 +2452,33 @@ class UserCardWidget extends ConsumerWidget {
                             '${appLocalizations.balanceText}: ¥${info.balance!.toStringAsFixed(2)}',
                             style: TextStyle(
                               fontSize: 16,
-                              color: info.isVip ? Colors.green.shade700 : Colors.grey.shade700,
+                              color: style.sheetBalanceColor,
                             ),
                           ),
                           const SizedBox(width: 8),
                           InkWell(
                             onTap: () => openPayPage(context),
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: style.chipRadius,
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: Colors.amber.shade600,
-                                borderRadius: BorderRadius.circular(6),
+                                color: style.sheetRechargeColor,
+                                borderRadius: style.chipRadius,
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.flash_on, size: 14, color: Colors.white),
+                                  Icon(
+                                    Icons.flash_on,
+                                    size: 14,
+                                    color: style.sheetOnRecharge,
+                                  ),
                                   const SizedBox(width: 2),
                                   Text(
                                     appLocalizations.recharge,
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.white,
+                                      color: style.sheetOnRecharge,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -2511,7 +2504,7 @@ class UserCardWidget extends ConsumerWidget {
                     const _AutoRenewButton(),
                     if (info.isVip) ...[
                       const SizedBox(height: 16),
-                      const Divider(height: 1),
+                      Divider(height: 1, color: style.dividerColor),
                       const SizedBox(height: 12),
                       const _ExtraTrafficSection(),
                       const SizedBox(height: 8),
@@ -2527,24 +2520,16 @@ class UserCardWidget extends ConsumerWidget {
                         ),
                         itemBuilder: (context, index) {
                           final pack = _trafficPackOptions[index];
-                          final primary = context.colorScheme.primary;
+                          final primary = style.packPriceColor;
                           return InkWell(
                             onTap: () => _buyTrafficPack(context, pack),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: style.chipRadius,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 vertical: 8,
                                 horizontal: 4,
                               ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: primary.withValues(alpha: 0.25),
-                                ),
-                                color: context
-                                    .colorScheme.surfaceContainerHighest
-                                    .withValues(alpha: 0.45),
-                              ),
+                              decoration: style.packDecoration(),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
@@ -2625,19 +2610,21 @@ class _VipCountdownState extends ConsumerState<_VipCountdown> {
         final hours = remaining.inHours % 24;
         final minutes = remaining.inMinutes % 60;
         final seconds = remaining.inSeconds % 60;
-        final accent = userInfo.isVip ? _gold : context.colorScheme.primary;
+        final cardStyle = _UserCardStyle(context, userInfo.isVip);
+        final accent = cardStyle.accent;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: LinearGradient(
-              colors: [
-                accent.withOpacity(0.14),
-                accent.withOpacity(0.04),
-              ],
-            ),
-            border: Border.all(color: accent.withOpacity(0.24)),
-          ),
+          decoration: cardStyle.sectionDecoration() ??
+              BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: LinearGradient(
+                  colors: [
+                    accent.withOpacity(0.14),
+                    accent.withOpacity(0.04),
+                  ],
+                ),
+                border: Border.all(color: accent.withOpacity(0.24)),
+              ),
           child: Row(
             children: [
               Container(
@@ -2650,7 +2637,7 @@ class _VipCountdownState extends ConsumerState<_VipCountdown> {
                       accent.withOpacity(0.16),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: cardStyle.chipRadius,
                 ),
                 child: Icon(Icons.timer, color: accent, size: 20),
               ),
@@ -2662,9 +2649,7 @@ class _VipCountdownState extends ConsumerState<_VipCountdown> {
                     Text(
                       appLocalizations.vipRemaining,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: userInfo.isVip
-                                ? _goldDark
-                                : context.colorScheme.onSurfaceVariant,
+                            color: cardStyle.labelColor,
                           ),
                     ),
                     const SizedBox(height: 4),

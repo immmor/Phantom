@@ -13,6 +13,7 @@ Future<void> main() async {
     WidgetsFlutterBinding.ensureInitialized();
     final version = await system.version;
     final container = await globalState.init(version);
+    await loadAppTheme();
     HttpOverrides.global = FlClashHttpOverrides();
 
     runApp(

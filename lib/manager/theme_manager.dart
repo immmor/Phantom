@@ -26,7 +26,8 @@ class ThemeManager extends ConsumerWidget {
       value: SystemUiMode.edgeToEdge,
       child: Consumer(
         builder: (context, ref, _) {
-          final brightness = ref.watch(currentBrightnessProvider);
+          final systemBrightness = ref.watch(currentBrightnessProvider);
+          final brightness = activeTheme.uiBrightness ?? systemBrightness;
           final iconBrightness = brightness == Brightness.light
               ? Brightness.dark
               : Brightness.light;
@@ -77,6 +78,13 @@ class ThemeManager extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
+    return ValueListenableBuilder<String>(
+      valueListenable: appThemeIdNotifier,
+      builder: (_, __, ___) => _build(context, ref),
+    );
+  }
+
+  Widget _build(BuildContext context, WidgetRef ref) {
     final textScale = ref.read(
       themeSettingProvider.select((state) => state.textScale),
     );

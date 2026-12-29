@@ -213,6 +213,23 @@ const _extra = <String, List<String>>{
   'autoDownloadUpdateDesc': ['发现新版本时自动下载安装包', 'Download the installer automatically when a newer version is available', '新しいバージョンがある場合に自動でインストーラーをダウンロード', 'Автоматически загружать установщик при появлении новой версии', '새 버전이 있으면 설치 파일을 자동으로 다운로드', 'Descargar el instalador automáticamente cuando haya una versión nueva', 'Tự động tải trình cài đặt khi có phiên bản mới', 'تنزيل حزمة التثبيت تلقائيًا عند توفر إصدار أحدث'],
   'currentVersion': ['当前版本', 'Current version', '現在のバージョン', 'Текущая версия', '현재 버전', 'Versión actual', 'Phiên bản hiện tại', 'الإصدار الحالي'],
   'tunnel': ['隧道', 'Tunnel', 'トンネル', 'Туннель', '터널', 'Túnel', 'Đường hầm', 'نفق'],
+
+  // 主题选择页：按主题文件里的中文 label / description 原文映射本地化
+  'themePickerHint': ['选择界面视觉风格，切换后立即生效', 'Choose the interface visual style, applied immediately', 'インターフェースのビジュアルスタイルを選択（切り替えは即時反映）', 'Выберите визуальный стиль интерфейса — применяется сразу', '인터페이스 시각 스타일을 선택하세요. 전환 즉시 적용됩니다', 'Elige el estilo visual de la interfaz, se aplica al instante', 'Chọn phong cách giao diện, áp dụng ngay lập tức', 'اختر النمط البصري للواجهة، يُطبَّق فورًا'],
+  '瑞士极简': ['瑞士极简', 'Swiss Minimal', 'スイスミニマル', 'Швейцарский минимализм', '스위스 미니멀', 'Minimalismo suizo', 'Tối giản Thụy Sĩ', 'البساطة السويسرية'],
+  '留白网格 · 柔和玻璃 · 低饱和青绿': ['留白网格 · 柔和玻璃 · 低饱和青绿', 'Grid whitespace · Soft glass · Muted teal', '余白グリッド・柔らかなガラス・低彩度ティール', 'Сетка с воздухом · Мягкое стекло · Приглушённый бирюзовый', '여백 그리드 · 부드러운 유리 · 저채도 청록', 'Cuadrícula con aire · Cristal suave · Verde azulado apagado', 'Lưới khoảng trắng · Kính mềm · Xanh ngọc dịu', 'شبكة بمساحات فارغة · زجاج ناعم · أخضر مزرق هادئ'],
+  '赛博霓虹': ['赛博霓虹', 'Cyber Neon', 'サイバーネオン', 'Кибер-неон', '사이버 네온', 'Neón ciberpunk', 'Neon giả tưởng', 'نيون سايبر'],
+  '透视光网 · 荧光描边 · 等宽字形': ['透视光网 · 荧光描边 · 等宽字形', 'Perspective grid · Glowing edges · Monospace type', '遠近グリッド・蛍光ストローク・等幅フォント', 'Перспективная сетка · Светящиеся контуры · Моноширинный шрифт', '원근 그리드 · 형광 테두리 · 고정폭 글꼴', 'Rejilla en perspectiva · Bordes fluorescentes · Tipografía monoespaciada', 'Lưới phối cảnh · Viền huỳnh quang · Chữ đơn cách', 'شبكة منظورية · حواف متوهجة · خط أحادي العرض'],
+  '孟菲斯波普': ['孟菲斯波普', 'Memphis Pop', 'メンフィス・ポップ', 'Мемфис-поп', '멤피스 팝', 'Pop Memphis', 'Pop Memphis', 'بوب ممفيس'],
+  '撞色几何 · 粗黑描边 · 硬投影积木': ['撞色几何 · 粗黑描边 · 硬投影积木', 'Clashing shapes · Thick ink outlines · Hard-shadow blocks', '対比色の図形・太い黒枠・ハードシャドウ', 'Контрастные фигуры · Толстая обводка · Жёсткие тени', '대비 색상 도형 · 굵은 검은 테두리 · 하드 섀도 블록', 'Formas de colores · Contorno negro grueso · Bloques con sombra dura', 'Hình học tương phản · Viền đen đậm · Khối đổ bóng cứng', 'أشكال متباينة · حدود سوداء سميكة · ظلال صلبة'],
+  '极光冰川': ['极光冰川', 'Aurora Glacier', 'オーロラ氷河', 'Ледник северного сияния', '오로라 빙하', 'Glaciar aurora', 'Sông băng cực quang', 'نهر جليدي شفقي'],
+  '极光流带 · 冰晶折射 · 霜面玻璃': ['极光流带 · 冰晶折射 · 霜面玻璃', 'Flowing aurora · Ice crystal facets · Frosted glass', 'オーロラの帯・氷晶の屈折・霜ガラス', 'Потоки сияния · Грани льда · Морозное стекло', '흐르는 오로라 · 얼음 결정 굴절 · 서리 유리', 'Aurora fluyente · Facetas de hielo · Cristal escarchado', 'Dải cực quang · Tinh thể băng · Kính phủ sương', 'شرائط الشفق · انكسار بلوري · زجاج مصنفر'],
+  '像素街机': ['像素街机', 'Pixel Arcade', 'ピクセルアーケード', 'Пиксельная аркада', '픽셀 아케이드', 'Arcade píxel', 'Arcade pixel', 'أركيد البكسل'],
+  '像素晶格 · CRT 荧光 · 8-Bit 方块': ['像素晶格 · CRT 荧光 · 8-Bit 方块', 'Pixel lattice · CRT glow · 8-Bit blocks', 'ピクセル格子・CRT 蛍光・8 ビットブロック', 'Пиксельная решётка · Свечение CRT · 8-битные блоки', '픽셀 격자 · CRT 형광 · 8비트 블록', 'Retícula de píxeles · Resplandor CRT · Bloques 8-Bit', 'Lưới pixel · Huỳnh quang CRT · Khối 8-Bit', 'شبكة بكسل · توهج CRT · مكعبات 8-بت'],
+  '蒸汽齿轮': ['蒸汽齿轮', 'Steam Gears', '蒸気歯車', 'Паровые шестерни', '증기 기어', 'Engranajes de vapor', 'Bánh răng hơi nước', 'تروس بخارية'],
+  '黄铜齿轮 · 铆钉铜框 · 怀表刻度': ['黄铜齿轮 · 铆钉铜框 · 怀表刻度', 'Brass gears · Riveted copper frames · Pocket-watch dial', '黄銅の歯車・リベット銅枠・懐中時計の目盛り', 'Латунные шестерни · Клёпаные медные рамы · Циферблат', '황동 기어 · 리벳 구리 프레임 · 회중시계 눈금', 'Engranajes de latón · Marcos de cobre remachados · Esfera de reloj', 'Bánh răng đồng · Khung đồng tán đinh · Mặt đồng hồ quả quýt', 'تروس نحاسية · إطارات نحاسية مبرشمة · قرص ساعة جيب'],
+  '糖果泡泡': ['糖果泡泡', 'Candy Bubbles', 'キャンディバブル', 'Конфетные пузыри', '캔디 버블', 'Burbujas de caramelo', 'Bong bóng kẹo', 'فقاعات الحلوى'],
+  '气泡虹光 · 粉彩渐变 · 棉花糖描边': ['气泡虹光 · 粉彩渐变 · 棉花糖描边', 'Iridescent bubbles · Pastel gradients · Marshmallow outlines', '虹色バブル・パステルグラデーション・マシュマロ縁取り', 'Радужные пузыри · Пастельные градиенты · Зефирные контуры', '무지개빛 버블 · 파스텔 그라데이션 · 마시멜로 테두리', 'Burbujas iridiscentes · Degradados pastel · Contornos malvavisco', 'Bong bóng óng ánh · Chuyển sắc pastel · Viền kẹo dẻo', 'فقاعات قزحية · تدرجات باستيل · حدود مارشميلو'],
 };
 
 extension AppLocalizationsExtra on AppLocalizations {
@@ -395,4 +412,11 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get currentVersion => _tr('currentVersion');
 
   String get tunnel => _tr('tunnel');
+
+  /// 主题选择页文案：未收录的主题原文直接回落。
+  String get themePickerHint => _tr('themePickerHint');
+
+  String themeLabel(String label) => _tr(label);
+
+  String themeDescription(String description) => _tr(description);
 }
