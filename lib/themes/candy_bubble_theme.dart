@@ -345,7 +345,10 @@ class CandyBubbleUserCardTheme extends UserCardTheme {
   Color badgeForeground(bool isVip) => Colors.white;
 
   @override
-  Color onAccent() => Colors.white;
+  Color actionForeground() => _pink;
+
+  @override
+  Color renewForeground(bool isVip) => isVip ? Colors.white : _lilac;
 
   @override
   Color checkInForeground(bool checked) =>

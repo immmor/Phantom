@@ -1,41 +1,145 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 
+const _titleBarHeight = 44.0;
+
 /// 主题选择页：列出所有已注册主题，点击卡片立即切换并持久化。
-class AppThemeView extends StatelessWidget {
+class AppThemeView extends StatefulWidget {
   const AppThemeView({super.key});
 
   @override
+  State<AppThemeView> createState() => _AppThemeViewState();
+}
+
+class _AppThemeViewState extends State<AppThemeView> {
+  final _themeKeys = <String, GlobalKey>{};
+
+  @override
+  void initState() {
+    super.initState();
+    for (final theme in appThemes) {
+      _themeKeys[theme.id] = GlobalKey();
+    }
+  }
+
+  /// 平滑滚动到当前生效的主题卡片。
+  void _locateCurrentTheme() {
+    final currentContext = _themeKeys[appThemeIdNotifier.value]?.currentContext;
+    if (currentContext == null) {
+      return;
+    }
+    Scrollable.ensureVisible(
+      currentContext,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      alignment: 0.06,
+    );
+  }
+
+  Widget _buildTitleBar(BuildContext context) {
+    return SizedBox(
+      height: _titleBarHeight,
+      child: Stack(
+        alignment: AlignmentDirectional.center,
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: IconButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back, size: 22),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
+          IgnorePointer(
+            child: Text(
+              appLocalizations.theme,
+              style: context.textTheme.titleMedium?.copyWith(
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: IconButton(
+                onPressed: _locateCurrentTheme,
+                tooltip: appLocalizations.locateCurrentTheme,
+                icon: const Icon(Icons.my_location, size: 20),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return BaseScaffold(
-      title: context.appLocalizations.theme,
-      body: ValueListenableBuilder<String>(
-        valueListenable: appThemeIdNotifier,
-        builder: (_, currentId, _) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  context.appLocalizations.themePickerHint,
-                  style: context.textTheme.bodySmall?.copyWith(
-                    color: context.colorScheme.onSurfaceVariant,
+    final accent = context.colorScheme.primary;
+    return Scaffold(
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: SwissBackground(accent: accent, glowAlpha: 0.09),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                _buildTitleBar(context),
+                Expanded(
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: appThemeIdNotifier,
+                    builder: (_, currentId, _) {
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Text(
+                                context.appLocalizations.themePickerHint,
+                                style: context.textTheme.bodySmall?.copyWith(
+                                  color: context.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            for (final theme in appThemes) ...[
+                              _ThemeOptionCard(
+                                key: _themeKeys[theme.id],
+                                theme: theme,
+                                selected: theme.id == currentId,
+                                onTap: () => selectAppTheme(theme),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ),
-              for (final theme in appThemes) ...[
-                _ThemeOptionCard(
-                  theme: theme,
-                  selected: theme.id == currentId,
-                  onTap: () => selectAppTheme(theme),
-                ),
-                const SizedBox(height: 16),
               ],
-            ],
-          );
-        },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -47,6 +151,7 @@ class _ThemeOptionCard extends StatelessWidget {
   final VoidCallback onTap;
 
   const _ThemeOptionCard({
+    super.key,
     required this.theme,
     required this.selected,
     required this.onTap,

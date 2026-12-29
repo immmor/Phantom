@@ -356,7 +356,10 @@ class AuroraUserCardTheme extends UserCardTheme {
   Color badgeForeground(bool isVip) => scheme.onPrimary;
 
   @override
-  Color onAccent() => scheme.onPrimary;
+  Color actionForeground() => _mint;
+
+  @override
+  Color renewForeground(bool isVip) => _accent(isVip);
 
   @override
   Color checkInForeground(bool checked) =>

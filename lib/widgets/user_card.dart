@@ -382,13 +382,13 @@ class _UserCardStyle {
   _UserCardStyle(this.context, this.isVip);
 
   UserCardTheme get _t => activeTheme.userCard(context.colorScheme);
-  ColorScheme get scheme => context.colorScheme;
 
   Color get accent => _t.accent(isVip);
   Color get accentDeep => _t.accentDeep(isVip);
   Color get labelColor => _t.labelColor(isVip);
   Color get badgeForeground => _t.badgeForeground(isVip);
-  Color get onAccent => _t.onAccent();
+  Color get actionForeground => _t.actionForeground();
+  Color renewForeground(bool isVip) => _t.renewForeground(isVip);
   Color checkInFg(bool checked) => _t.checkInForeground(checked);
   BoxDecoration checkInDeco(bool checked) => _t.checkInDecoration(checked);
   Color messageFg(bool hasUnread) => _t.messageForeground(hasUnread);
@@ -997,19 +997,9 @@ class _AutoRenewButtonState extends State<_AutoRenewButton> {
       builder: (context, enabled, _) {
         final card = activeTheme.userCard(context.colorScheme);
         final color = card.autoRenewColor(enabled);
-        return OutlinedButton.icon(
+        return OutlinedButton(
           onPressed: _loading ? null : () => _toggle(!enabled),
-          icon: _loading
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(
-                  enabled ? Icons.autorenew : Icons.autorenew_outlined,
-                  size: 16,
-                ),
-          label: Text(
+          child: Text(
             '${appLocalizations.autoRenew}: ${enabled ? appLocalizations.autoRenewEnabled : appLocalizations.autoRenewDisabled}',
             style: const TextStyle(fontSize: 12),
           ),
@@ -2015,7 +2005,7 @@ class UserCardWidget extends ConsumerWidget {
           decoration: style.actionDecoration(Colors.teal),
           child: Icon(
             Icons.support_agent,
-            color: style.onAccent,
+            color: style.actionForeground,
             size: 16,
           ),
         ),
@@ -2323,7 +2313,6 @@ class UserCardWidget extends ConsumerWidget {
   ) {
     final vip = userInfo.isVip;
     final cardStyle = _UserCardStyle(context, vip);
-    final primary = cardStyle.accent;
     return TapScale(
       onTap: () => _showVipBottomSheet(context, userInfo),
       child: AnimatedContainer(
@@ -2334,7 +2323,7 @@ class UserCardWidget extends ConsumerWidget {
         child: Text(
           context.appLocalizations.renew,
           style: TextStyle(
-            color: vip ? cardStyle.scheme.onPrimary : primary,
+            color: cardStyle.renewForeground(vip),
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),

@@ -375,7 +375,10 @@ class SteampunkUserCardTheme extends UserCardTheme {
   Color badgeForeground(bool isVip) => scheme.surface;
 
   @override
-  Color onAccent() => scheme.surface;
+  Color actionForeground() => _brass;
+
+  @override
+  Color renewForeground(bool isVip) => isVip ? scheme.onPrimary : _copper;
 
   @override
   Color checkInForeground(bool checked) =>

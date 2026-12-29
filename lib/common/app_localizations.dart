@@ -216,8 +216,17 @@ const _extra = <String, List<String>>{
 
   // 主题选择页：按主题文件里的中文 label / description 原文映射本地化
   'themePickerHint': ['选择界面视觉风格，切换后立即生效', 'Choose the interface visual style, applied immediately', 'インターフェースのビジュアルスタイルを選択（切り替えは即時反映）', 'Выберите визуальный стиль интерфейса — применяется сразу', '인터페이스 시각 스타일을 선택하세요. 전환 즉시 적용됩니다', 'Elige el estilo visual de la interfaz, se aplica al instante', 'Chọn phong cách giao diện, áp dụng ngay lập tức', 'اختر النمط البصري للواجهة، يُطبَّق فورًا'],
+  'locateCurrentTheme': ['定位到当前主题', 'Jump to current theme', '現在のテーマへ移動', 'Перейти к текущей теме', '현재 테마로 이동', 'Ir al tema actual', 'Chuyển đến chủ đề hiện tại', 'الانتقال إلى النمط الحالي'],
   '瑞士极简': ['瑞士极简', 'Swiss Minimal', 'スイスミニマル', 'Швейцарский минимализм', '스위스 미니멀', 'Minimalismo suizo', 'Tối giản Thụy Sĩ', 'البساطة السويسرية'],
   '留白网格 · 柔和玻璃 · 低饱和青绿': ['留白网格 · 柔和玻璃 · 低饱和青绿', 'Grid whitespace · Soft glass · Muted teal', '余白グリッド・柔らかなガラス・低彩度ティール', 'Сетка с воздухом · Мягкое стекло · Приглушённый бирюзовый', '여백 그리드 · 부드러운 유리 · 저채도 청록', 'Cuadrícula con aire · Cristal suave · Verde azulado apagado', 'Lưới khoảng trắng · Kính mềm · Xanh ngọc dịu', 'شبكة بمساحات فارغة · زجاج ناعم · أخضر مزرق هادئ'],
+  '新拟物': ['新拟物', 'Neumorphism', 'ニューモーフィズム', 'Неоморфизм', '뉴모피즘', 'Neumorfismo', 'Neumorphism', 'التصميم الناعم'],
+  '柔光凸起 · 内外阴影 · 多彩粉彩': ['柔光凸起 · 内外阴影 · 多彩粉彩', 'Soft-raised panels · Inner and outer shadows · Multicolor pastels', '柔らかな浮き彫り・内外シャドウ・多色パステル', 'Мягкие выпуклые панели · Внутренние и внешние тени · Многоцветная пастель', '부드러운 돌출 패널 · 내외부 그림자 · 다채로운 파스텔', 'Paneles en relieve suave · Sombras internas y externas · Pasteles multicolor', 'Khối nổi mềm · Đổ bóng trong ngoài · Pastel đa sắc', 'ألواح بارزة ناعمة · ظلال داخلية وخارجية · باستيل متعدد الألوان'],
+  '水墨宣纸': ['水墨宣纸', 'Ink Wash Paper', '水墨画用紙', 'Тушь и рисовая бумага', '수묵화 한지', 'Papel de tinta aguada', 'Giấy mực thủy mặc', 'ورق الحبر المغسول'],
+  '宣纸肌理 · 远山墨晕 · 朱砂点睛': ['宣纸肌理 · 远山墨晕 · 朱砂点睛', 'Rice-paper fibers · Ink-washed mountains · Vermilion accents', '画仙紙の繊維・遠山の墨暈・朱砂の彩り', 'Волокна рисовой бумаги · Тушь размытых гор · Киноварные акценты', '화선지 섬유 · 수묵 원산 · 주사 포인트', 'Fibras de papel de arroz · Montañas a la tinta · Acentos bermellón', 'Thớ giấy dó · Núi mực loang · Điểm nhấn chu sa', 'ألياف ورق الأرز · جبال الحبر الممزوج · لمسات قرمزية'],
+  '孔版印刷': ['孔版印刷', 'Risograph', '孔版印刷', 'Рисограф', '리소그래프', 'Risografía', 'In riso', 'طباعة الريسو'],
+  '孔版叠色 · 半调网点 · 错版重影': ['孔版叠色 · 半调网点 · 错版重影', 'Spot-ink overprint · Halftone dots · Misregistered ghosting', 'スポットインクの重ね刷り・ハーフトーン網点・版ずれの重影', 'Наложение плашечных красок · Растровые точки · Смещение приводки', '별색 겹침 인쇄 · 하프톤 도트 · 어긋난 겹침', 'Sobreimpresión de tintas · Puntos de semitono · Desregistro fantasma', 'In chồng màu · Chấm halftone · Lệch bản in', 'تراكب أحبار خاصة · نقاط نصفية · انزياح الطباعة'],
+  '纸雕花园': ['纸雕花园', 'Paper-cut Garden', 'ペーパーカットガーデン', 'Сад бумажной вырезки', '종이 조각 정원', 'Jardín de papel recortado', 'Vườn cắt giấy', 'حديقة الورق المقصوص'],
+  '层叠剪纸 · 柔和投影 · 花草剪影': ['层叠剪纸 · 柔和投影 · 花草剪影', 'Layered paper cuts · Soft drop shadows · Botanical silhouettes', '重ね切り絵・柔らかな影・草花のシルエット', 'Слои бумажной вырезки · Мягкие тени · Растительные силуэты', '층층이 자른 종이 · 부드러운 그림자 · 초화 실루엣', 'Recortes de papel en capas · Sombras suaves · Siluetas botánicas', 'Cắt giấy nhiều lớp · Đổ bóng mềm · Bóng hoa cỏ', 'قصاصات ورقية متعددة الطبقات · ظلال ناعمة · ظلال نباتية'],
   '赛博霓虹': ['赛博霓虹', 'Cyber Neon', 'サイバーネオン', 'Кибер-неон', '사이버 네온', 'Neón ciberpunk', 'Neon giả tưởng', 'نيون سايبر'],
   '透视光网 · 荧光描边 · 等宽字形': ['透视光网 · 荧光描边 · 等宽字形', 'Perspective grid · Glowing edges · Monospace type', '遠近グリッド・蛍光ストローク・等幅フォント', 'Перспективная сетка · Светящиеся контуры · Моноширинный шрифт', '원근 그리드 · 형광 테두리 · 고정폭 글꼴', 'Rejilla en perspectiva · Bordes fluorescentes · Tipografía monoespaciada', 'Lưới phối cảnh · Viền huỳnh quang · Chữ đơn cách', 'شبكة منظورية · حواف متوهجة · خط أحادي العرض'],
   '孟菲斯波普': ['孟菲斯波普', 'Memphis Pop', 'メンフィス・ポップ', 'Мемфис-поп', '멤피스 팝', 'Pop Memphis', 'Pop Memphis', 'بوب ممفيس'],
@@ -415,6 +424,8 @@ extension AppLocalizationsExtra on AppLocalizations {
 
   /// 主题选择页文案：未收录的主题原文直接回落。
   String get themePickerHint => _tr('themePickerHint');
+
+  String get locateCurrentTheme => _tr('locateCurrentTheme');
 
   String themeLabel(String label) => _tr(label);
 

@@ -367,7 +367,10 @@ class PixelArcadeUserCardTheme extends UserCardTheme {
   Color badgeForeground(bool isVip) => scheme.surface;
 
   @override
-  Color onAccent() => scheme.surface;
+  Color actionForeground() => _green;
+
+  @override
+  Color renewForeground(bool isVip) => _accent(isVip);
 
   @override
   Color checkInForeground(bool checked) =>

@@ -294,7 +294,10 @@ class CyberNeonUserCardTheme extends UserCardTheme {
   Color badgeForeground(bool isVip) => _accent(isVip);
 
   @override
-  Color onAccent() => scheme.primary;
+  Color actionForeground() => scheme.primary;
+
+  @override
+  Color renewForeground(bool isVip) => _accent(isVip);
 
   @override
   Color checkInForeground(bool checked) =>

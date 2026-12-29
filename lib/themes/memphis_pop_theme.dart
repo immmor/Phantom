@@ -305,7 +305,10 @@ class MemphisPopUserCardTheme extends UserCardTheme {
   Color badgeForeground(bool isVip) => _ink;
 
   @override
-  Color onAccent() => Colors.white;
+  Color actionForeground() => _ink;
+
+  @override
+  Color renewForeground(bool isVip) => _ink;
 
   @override
   Color checkInForeground(bool checked) => checked ? _ink : Colors.white;

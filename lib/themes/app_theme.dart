@@ -108,7 +108,13 @@ class UserCardTheme {
       isVip ? const Color(0xFFB8860B) : scheme.onSurfaceVariant;
   Color badgeForeground(bool isVip) =>
       isVip ? Colors.white : scheme.onSurfaceVariant;
-  Color onAccent() => Colors.white;
+  /// 操作按钮（客服等）图标色，需与其 actionDecoration 背景形成对比。
+  Color actionForeground() => Colors.white;
+
+  /// 续费按钮文字色，需与其 renewDecoration 背景形成对比。
+  Color renewForeground(bool isVip) =>
+      isVip ? scheme.onPrimary : scheme.primary;
+
   Color checkInForeground(bool checked) => Colors.white;
   Color messageForeground(bool hasUnread) => Colors.white;
   Color valueColor(Color accent, bool isVip) =>
