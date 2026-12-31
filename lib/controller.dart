@@ -76,6 +76,7 @@ extension InitControllerExt on AppController {
       window?.hide();
     }
     await _handleFailedPreference();
+    await _cleanUpdatePackages(onlyObsolete: true);
     await _connectCore();
     await _initCore();
     await _initStatus();
@@ -342,6 +343,9 @@ extension InitControllerExt on AppController {
         throw '${copy.stdout}\n${copy.stderr}';
       }
       await Process.run('hdiutil', ['detach', mount, '-force']);
+      try {
+        await File(path).safeDelete();
+      } catch (_) {}
       // 等旧进程完全退出后再启动，LaunchServices 才会把它当作同一个 App，
       // 复用 Dock 原有的图标位置（先 open 再退出会多出一个“新 App”图标）。
       final launcher = File(join(await appPath.tempPath, 'phantom_relaunch.sh'));
@@ -369,10 +373,12 @@ extension InitControllerExt on AppController {
   Future<bool> _restartFromExe(String path) async {
     try {
       final exe = Platform.resolvedExecutable;
+      final safePath = path.replaceAll('"', '');
       final script = File(join(await appPath.tempPath, 'phantom_update.bat'));
       await script.writeAsString([
         '@echo off',
-        'start /wait "" "${path.replaceAll('"', '')}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS',
+        'start /wait "" "$safePath" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS',
+        'if not errorlevel 1 del /f /q "$safePath"',
         'timeout /t 2 /nobreak >nul',
         'start "" "${exe.replaceAll('"', '')}"',
         'del "%~f0"',
@@ -393,6 +399,7 @@ extension InitControllerExt on AppController {
         '#!/bin/sh',
         'pkexec dpkg -i "${path.replaceAll('"', '\\"')}"',
         'if [ \$? -ne 0 ]; then exit 1; fi',
+        'rm -f "${path.replaceAll('"', '\\"')}"',
         'sleep 2',
         'nohup "${exe.replaceAll('"', '\\"')}" >/dev/null 2>&1 &',
       ].join('\n'));
@@ -430,10 +437,8 @@ extension InitControllerExt on AppController {
     updateDownloadProgress.value = 0;
     try {
       final fileName = Uri.parse(url).pathSegments.last;
-      final externalDir = Platform.isAndroid
-          ? await getExternalStorageDirectory()
-          : null;
-      final savePath = join(externalDir?.path ?? await appPath.homeDirPath, fileName);
+      final savePath = join(await _getUpdatePackageDirPath(), fileName);
+      await _cleanUpdatePackages(keepPath: savePath);
       final downloaded = File(savePath);
       if (!downloaded.existsSync() || downloaded.lengthSync() == 0) {
         final tempPath = '$savePath.part';
@@ -663,6 +668,75 @@ extension InitControllerExt on AppController {
         message: TextSpan(text: appLocalizations.checkUpdateError),
       );
     }
+  }
+}
+
+const _updatePackageExtensions = [
+  '.apk',
+  '.dmg',
+  '.exe',
+  '.deb',
+  '.appimage',
+  '.msi',
+  '.pkg',
+];
+
+Future<String> _getUpdatePackageDirPath() async {
+  if (Platform.isAndroid) {
+    final externalDir = await getExternalStorageDirectory();
+    if (externalDir != null) return externalDir.path;
+  }
+  return await appPath.homeDirPath;
+}
+
+bool _isUpdatePackageFile(String name) {
+  final lower = name.toLowerCase();
+  if (!lower.startsWith('${appName.toLowerCase()}-')) return false;
+  return _updatePackageExtensions.any(lower.endsWith);
+}
+
+String? _versionFromPackageName(String name) {
+  return RegExp(r'[vV]?(\d+(?:\.\d+)+)').firstMatch(name)?.group(1);
+}
+
+/// 清理更新安装包：
+/// - 传入 [keepPath] 时删除除该文件外的所有安装包及下载残留；
+/// - [onlyObsolete] 为 true 时只删除版本不高于当前版本的安装包
+///   （已安装或旧版本），保留待安装的新包。
+Future<void> _cleanUpdatePackages({
+  String? keepPath,
+  bool onlyObsolete = false,
+}) async {
+  try {
+    final dir = Directory(await _getUpdatePackageDirPath());
+    if (!await dir.exists()) return;
+    final keepName = keepPath == null ? null : basename(keepPath);
+    final currentVersion = globalState.packageInfo.version;
+    await for (final entity in dir.list(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = basename(entity.path);
+      if (keepName != null && name == keepName) continue;
+      if (name.toLowerCase().endsWith('.part')) {
+        try {
+          await entity.safeDelete();
+        } catch (_) {}
+        continue;
+      }
+      if (!_isUpdatePackageFile(name)) continue;
+      if (onlyObsolete) {
+        final version = _versionFromPackageName(name);
+        if (version == null) continue;
+        if (_isVersionOlder(currentVersion, version)) continue;
+      }
+      try {
+        await entity.safeDelete();
+      } catch (_) {}
+    }
+  } catch (e) {
+    commonPrint.log(
+      'clean update packages failed: $e',
+      logLevel: LogLevel.warning,
+    );
   }
 }
 
