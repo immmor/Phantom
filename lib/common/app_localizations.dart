@@ -240,6 +240,7 @@ const _extra = <String, List<String>>{
   '糖果泡泡': ['糖果泡泡', 'Candy Bubbles', 'キャンディバブル', 'Конфетные пузыри', '캔디 버블', 'Burbujas de caramelo', 'Bong bóng kẹo', 'فقاعات الحلوى'],
   '气泡虹光 · 粉彩渐变 · 棉花糖描边': ['气泡虹光 · 粉彩渐变 · 棉花糖描边', 'Iridescent bubbles · Pastel gradients · Marshmallow outlines', '虹色バブル・パステルグラデーション・マシュマロ縁取り', 'Радужные пузыри · Пастельные градиенты · Зефирные контуры', '무지개빛 버블 · 파스텔 그라데이션 · 마시멜로 테두리', 'Burbujas iridiscentes · Degradados pastel · Contornos malvavisco', 'Bong bóng óng ánh · Chuyển sắc pastel · Viền kẹo dẻo', 'فقاعات قزحية · تدرجات باستيل · حدود مارشميلو'],
   'tunModeHint': ['TUN 隧道模式（关闭则使用系统代理）', 'TUN tunnel mode (off = system proxy)', 'TUN トンネルモード（オフ時はシステムプロキシ）', 'Режим TUN (выкл. — системный прокси)', 'TUN 터널 모드 (끄면 시스템 프록시)', 'Modo túnel TUN (desactivado = proxy del sistema)', 'Chế độ TUN (tắt = proxy hệ thống)', 'وضع نفق TUN (عند الإيقاف = وكيل النظام)'],
+  'tunStartFailed': ['TUN 启动失败，已切回系统代理', 'TUN failed to start, switched back to system proxy', 'TUN の起動に失敗したため、システムプロキシに戻しました', 'Не удалось запустить TUN, возвращён системный прокси', 'TUN 시작에 실패하여 시스템 프록시로 되돌렸습니다', 'Error al iniciar TUN, se volvió al proxy del sistema', 'Không thể khởi động TUN, đã chuyển lại proxy hệ thống', 'فشل تشغيل TUN، تم الرجوع إلى وكيل النظام'],
 };
 
 extension AppLocalizationsExtra on AppLocalizations {
@@ -424,6 +425,8 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get tunnel => _tr('tunnel');
 
   String get tunModeHint => _tr('tunModeHint');
+
+  String get tunStartFailed => _tr('tunStartFailed');
 
   /// 主题选择页文案：未收录的主题原文直接回落。
   String get themePickerHint => _tr('themePickerHint');

@@ -570,6 +570,8 @@ extension InitControllerExt on AppController {
           builder: (dialogContext) {
             var started = updateDownloadProgress.value != null;
             final downloadedPath = ValueNotifier<String?>(null);
+            // 点击重启后保持转圈，直到程序退出；重启失败则恢复按钮
+            final restarting = ValueNotifier<bool>(false);
             void handleProgressChanged() {
               if (updateDownloadProgress.value != null) {
                 started = true;
@@ -604,14 +606,19 @@ extension InitControllerExt on AppController {
                   listenable: Listenable.merge([
                     downloadedPath,
                     updateDownloadProgress,
+                    restarting,
                   ]),
                   builder: (_, __) {
                     final savedPath = downloadedPath.value;
                     final progress = updateDownloadProgress.value;
+                    final isRestarting = restarting.value;
                     return TextButton(
                       onPressed: savedPath != null
-                          ? () {
-                              _restartUpdate(savedPath);
+                          ? () async {
+                              if (isRestarting) return;
+                              restarting.value = true;
+                              final success = await _restartUpdate(savedPath);
+                              if (!success) restarting.value = false;
                             }
                           : progress != null
                           ? null
@@ -627,7 +634,21 @@ extension InitControllerExt on AppController {
                                     : null,
                               );
                             },
-                      child: savedPath != null
+                      child: isRestarting
+                          ? const SizedBox(
+                              width: 48,
+                              height: 24,
+                              child: Center(
+                                child: SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : savedPath != null
                           ? Text(
                               appLocalizations.restartUpdate,
                               style: const TextStyle(
@@ -1471,6 +1492,8 @@ extension SetupControllerExt on AppController {
     final configFilePath = await appPath.configFilePath;
     final yamlString = await encodeYamlTask(config);
     await File(configFilePath).safeWriteAsString(yamlString);
+    // 订阅内核日志，TUN 启动失败等内核错误能进入日志并提示用户
+    coreController.startLog();
     final message = await coreController.setupConfig(
       setupState: setupState,
       params: setupParams,
@@ -1701,12 +1724,43 @@ extension SystemControllerExt on AppController {
       // updateConfig 不包含 DNS 配置，需完整下发配置才能让 DNS 生效
       debouncer.cancel(FunctionTag.updateConfig);
       await applyProfile(force: true);
+      // Windows 上内核若没能创建出 TUN 网卡（权限不足/创建失败），界面仍显示 TUN
+      // 且系统代理已关闭，会表现为"开着 TUN 但整机没网且无报错"。这里校验网卡，
+      // 不存在则回滚到系统代理并提示，避免断网。
+      final device = _ref.read(patchClashConfigProvider).tun.device;
+      if (system.isWindows && device.isNotEmpty) {
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (!await _hasWindowsAdapter(device)) {
+          commonPrint.log(
+            'changeTunMode: tun adapter($device) not found, rollback to system proxy',
+            logLevel: LogLevel.warning,
+          );
+          patchClashConfigNotifier.update(
+            (state) => state.copyWith(tun: state.tun.copyWith(enable: false)),
+          );
+          networkSettingNotifier.update(
+            (state) => state.copyWith(systemProxy: true),
+          );
+          await applyProfile(force: true);
+          globalState.showNotifier(appLocalizations.tunStartFailed);
+          return;
+        }
+      }
       return;
     }
     patchClashConfigNotifier.update(
       (state) => state.copyWith.tun(enable: false),
     );
     networkSettingNotifier.update((state) => state.copyWith(systemProxy: true));
+  }
+
+  Future<bool> _hasWindowsAdapter(String device) async {
+    try {
+      final result = await Process.run('ipconfig', []);
+      return result.stdout.toString().contains(device);
+    } catch (_) {
+      return true;
+    }
   }
 
   void updateSystemProxy() {
