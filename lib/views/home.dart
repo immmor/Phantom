@@ -549,6 +549,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
     );
   }
 
+  /// TUN 胶囊样式与右侧直连/规则/全局保持一致
   Widget _tunModeChip(bool selected, Color accent, Color outline) {
     return Tooltip(
       message: appLocalizations.tunModeHint,
@@ -557,15 +558,15 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
           decoration: BoxDecoration(
             color: selected
-                ? accent.withValues(alpha: 0.16)
+                ? accent.withValues(alpha: 0.1)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: selected
-                  ? accent.withValues(alpha: 0.55)
+                  ? accent.withValues(alpha: 0.35)
                   : outline.withValues(alpha: 0.1),
               width: 1,
             ),
@@ -573,10 +574,10 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
           child: Text(
             'TUN',
             maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              letterSpacing: 0.4,
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               color: selected ? accent : context.colorScheme.onSurfaceVariant,
             ),
           ),

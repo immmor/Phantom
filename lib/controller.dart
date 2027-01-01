@@ -1745,6 +1745,9 @@ extension SystemControllerExt on AppController {
           globalState.showNotifier(appLocalizations.tunStartFailed);
           return;
         }
+        // TUN 网卡已建但用户仍反馈没网时，用 DNS / 纯 IP / 域名三个探针区分
+        // 是路由回环、DNS 还是出站问题
+        unawaited(_diagnoseWindowsTun());
       }
       return;
     }
@@ -1761,6 +1764,28 @@ extension SystemControllerExt on AppController {
     } catch (_) {
       return true;
     }
+  }
+
+  /// Windows TUN 自检：DNS 解析、纯 IP 连通、域名连通三个探针，
+  /// 结果写入应用日志页（tun diag 前缀），用于定位路由 / DNS / 出站哪一层断了
+  Future<void> _diagnoseWindowsTun() async {
+    Future<void> run(String name, String executable, List<String> arguments) async {
+      try {
+        final result = await Process.run(executable, arguments);
+        commonPrint.log(
+          'tun diag $name: exit=${result.exitCode} '
+          'out=${result.stdout.toString().trim()} '
+          'err=${result.stderr.toString().trim()}',
+          logLevel: LogLevel.warning,
+        );
+      } catch (e) {
+        commonPrint.log('tun diag $name failed: $e', logLevel: LogLevel.warning);
+      }
+    }
+
+    await run('dns', 'nslookup', ['www.baidu.com']);
+    await run('ip', 'curl', ['-sS', '-m', '8', '-o', 'NUL', 'http://1.1.1.1']);
+    await run('domain', 'curl', ['-sS', '-m', '8', 'https://ipwho.is']);
   }
 
   void updateSystemProxy() {
