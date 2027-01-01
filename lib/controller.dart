@@ -1727,17 +1727,35 @@ extension SystemControllerExt on AppController {
       // Windows 上内核若没能创建出 TUN 网卡（权限不足/创建失败），界面仍显示 TUN
       // 且系统代理已关闭，会表现为"开着 TUN 但整机没网且无报错"。这里校验网卡，
       // 不存在则回滚到系统代理并提示，避免断网。
-      final device = _ref.read(patchClashConfigProvider).tun.device;
+      var device = _ref.read(patchClashConfigProvider).tun.device;
       if (system.isWindows && device.isNotEmpty) {
-        await Future.delayed(const Duration(milliseconds: 500));
-        if (!await _hasWindowsAdapter(device)) {
+        for (var attempt = 0;; attempt++) {
+          await Future.delayed(const Duration(milliseconds: 500));
+          if (await _hasWindowsAdapter(device)) {
+            break;
+          }
+          if (attempt >= 1) {
+            commonPrint.log(
+              'changeTunMode: tun adapter($device) not found, rollback to system proxy',
+              logLevel: LogLevel.warning,
+            );
+            await _rollbackWindowsTun(patchClashConfigNotifier,
+                networkSettingNotifier);
+            return;
+          }
+          // wintun 的网卡 GUID 由设备名 md5 确定性生成，若系统残留同名僵尸设备
+          // （多为之前 TUN 创建失败遗留），每次都会以相同 GUID 撞车，报
+          // "The device is not ready for use"。换一个设备名即换新 GUID 绕开残留设备
+          final newDevice = _nextWindowsTunDeviceName(device);
           commonPrint.log(
-            'changeTunMode: tun adapter($device) not found, rollback to system proxy',
+            'changeTunMode: tun adapter($device) not found, retry with new device name $newDevice',
             logLevel: LogLevel.warning,
           );
-          await _rollbackWindowsTun(patchClashConfigNotifier,
-              networkSettingNotifier);
-          return;
+          patchClashConfigNotifier.update(
+            (state) => state.copyWith.tun(device: newDevice),
+          );
+          await applyProfile(force: true);
+          device = newDevice;
         }
         // 网卡已建但流量不通时（路由回环/DNS 异常等），curl 走系统路由（TUN）
         // 不受应用代理影响，探测失败则回滚到系统代理，保证用户始终有网
@@ -1778,6 +1796,17 @@ extension SystemControllerExt on AppController {
     );
     await applyProfile(force: true);
     globalState.showNotifier(appLocalizations.tunStartFailed);
+  }
+
+  /// 生成下一个 TUN 设备名：尾部 -N 递增（Phantom → Phantom-2 → Phantom-3），
+  /// 新设备名对应 wintun 新的确定性 GUID，用于绕开系统残留的僵尸网卡
+  String _nextWindowsTunDeviceName(String device) {
+    final match = RegExp(r'-(\d+)$').firstMatch(device);
+    if (match == null) {
+      return '$device-2';
+    }
+    final next = int.parse(match.group(1)!) + 1;
+    return '${device.substring(0, match.start)}-$next';
   }
 
   Future<bool> _hasWindowsAdapter(String device) async {
