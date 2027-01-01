@@ -375,7 +375,8 @@ extension InitControllerExt on AppController {
     try {
       final exe = Platform.resolvedExecutable;
       final safePath = path.replaceAll('"', '');
-      final script = File(join(await appPath.tempPath, 'phantom_update.bat'));
+      final batPath = join(await appPath.tempPath, 'phantom_update.bat');
+      final script = File(batPath);
       await script.writeAsString([
         '@echo off',
         'start /wait "" "$safePath" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS',
@@ -384,7 +385,24 @@ extension InitControllerExt on AppController {
         'start "" "${exe.replaceAll('"', '')}"',
         'del "%~f0"',
       ].join('\r\n'));
-      await Process.start('cmd', ['/c', script.path], mode: ProcessStartMode.detached);
+      // 通过 wscript 以隐藏窗口方式启动批处理，避免更新时弹出终端窗口
+      final vbsPath = join(await appPath.tempPath, 'phantom_update.vbs');
+      final safeBatPath = batPath.replaceAll('"', '');
+      await File(vbsPath).writeAsBytes(
+        [
+          'Set sh = CreateObject("WScript.Shell")',
+          'sh.Run "cmd /c ""$safeBatPath""", 0, False',
+          'On Error Resume Next',
+          'Set fso = CreateObject("Scripting.FileSystemObject")',
+          'fso.DeleteFile WScript.ScriptFullName, True',
+        ].join('\r\n').encodeUtf16LeWithBom,
+        flush: true,
+      );
+      await Process.start(
+        'wscript.exe',
+        [vbsPath],
+        mode: ProcessStartMode.detached,
+      );
       exit(0);
     } catch (e) {
       _showUpdateError(e);

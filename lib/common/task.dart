@@ -131,6 +131,10 @@ Future<Map<String, dynamic>> _makeRealProfileTask(
   rawConfig['tun']['stack'] = realPatchConfig.tun.stack.name;
   rawConfig['tun']['route-address'] = realPatchConfig.tun.routeAddress;
   rawConfig['tun']['auto-route'] = realPatchConfig.tun.autoRoute;
+  if (system.isDesktop) {
+    // Windows TUN 接管默认路由后，内核自身出站必须绑定物理网卡，否则会回环进 TUN 导致断网
+    rawConfig['tun']['auto-detect-interface'] = true;
+  }
   rawConfig['geodata-loader'] = realPatchConfig.geodataLoader.name;
   if (rawConfig['sniffer']?['sniff'] != null) {
     for (final value in (rawConfig['sniffer']?['sniff'] as Map).values) {
@@ -208,6 +212,10 @@ Future<Map<String, dynamic>> _makeRealProfileTask(
     if (!nameserver.contains(systemDns)) {
       rawConfig['dns']['nameserver'] = [...nameserver, systemDns];
     }
+  }
+  // TUN 会劫持 any:53，桌面端 TUN 开启时内核 DNS 必须启用，否则域名无法解析
+  if (realPatchConfig.tun.enable && system.isDesktop && rawConfig['dns'] is Map) {
+    rawConfig['dns']['enable'] = true;
   }
   List<String> rules = [];
   if (rawConfig['rules'] != null) {

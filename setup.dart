@@ -223,7 +223,9 @@ class Build {
       final execLines = [
         'go',
         'build',
-        '-ldflags=-w -s',
+        !isLib && item.target == Target.windows
+            ? '-ldflags=-w -s -H=windowsgui'
+            : '-ldflags=-w -s',
         '-tags=$tags',
         if (isLib) '-buildmode=c-shared',
         '-o',
