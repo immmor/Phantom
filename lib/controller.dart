@@ -33,6 +33,7 @@ class AppController {
   bool _isRefAttached = false;
   bool _isCheckingFreeExpiry = false;
   bool _isDownloadingUpdate = false;
+  bool _isAuthorizingTun = false;
   String? _freeExpiryHandledDay;
   DateTime? _lastFreeExpiryAttemptAt;
   DateTime? _lastTrafficReportAt;
@@ -1494,8 +1495,21 @@ extension CoreControllerExt on AppController {
 
   Future<Result<bool>> _requestAdmin(bool enableTun) async {
     final realTunEnable = _ref.read(realTunEnableProvider);
+    commonPrint.log(
+      'requestAdmin: enableTun=$enableTun realTunEnable=$realTunEnable',
+    );
     if (enableTun != realTunEnable && realTunEnable == false) {
-      final code = await system.authorizeCore();
+      if (_isAuthorizingTun) {
+        return Result.error('');
+      }
+      _isAuthorizingTun = true;
+      final AuthorizeCode code;
+      try {
+        code = await system.authorizeCore();
+      } finally {
+        _isAuthorizingTun = false;
+      }
+      commonPrint.log('requestAdmin: authorize result=${code.name}');
       switch (code) {
         case AuthorizeCode.success:
           await restartCore();
@@ -1504,11 +1518,26 @@ extension CoreControllerExt on AppController {
           break;
         case AuthorizeCode.error:
           enableTun = false;
+          _handleTunAuthorizeFailed();
           break;
       }
     }
     _ref.read(realTunEnableProvider.notifier).value = enableTun;
     return Result.success(enableTun);
+  }
+
+  void _handleTunAuthorizeFailed() {
+    final patchClashConfig = _ref.read(patchClashConfigProvider);
+    if (patchClashConfig.tun.enable) {
+      _ref
+          .read(patchClashConfigProvider.notifier)
+          .update((state) => state.copyWith.tun(enable: false));
+    }
+    if (!_ref.read(networkSettingProvider).systemProxy) {
+      _ref
+          .read(networkSettingProvider.notifier)
+          .update((state) => state.copyWith(systemProxy: true));
+    }
   }
 
   Future<void> restartCore([bool start = false]) async {
@@ -1625,6 +1654,34 @@ extension SystemControllerExt on AppController {
     _ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith.tun(enable: !state.tun.enable));
+  }
+
+  /// TUN 与系统代理二选一：勾选走 TUN，取消则回到系统代理
+  Future<void> changeTunMode(bool enable) async {
+    final patchClashConfigNotifier = _ref.read(
+      patchClashConfigProvider.notifier,
+    );
+    final networkSettingNotifier = _ref.read(networkSettingProvider.notifier);
+    if (enable) {
+      networkSettingNotifier.update(
+        (state) => state.copyWith(systemProxy: false),
+      );
+      patchClashConfigNotifier.update(
+        (state) => state.copyWith(
+          tun: state.tun.copyWith(enable: true),
+          // TUN 会劫持 any:53，内核 DNS 必须开启，否则开启后无法解析域名
+          dns: state.dns.copyWith(enable: true),
+        ),
+      );
+      // updateConfig 不包含 DNS 配置，需完整下发配置才能让 DNS 生效
+      debouncer.cancel(FunctionTag.updateConfig);
+      await applyProfile(force: true);
+      return;
+    }
+    patchClashConfigNotifier.update(
+      (state) => state.copyWith.tun(enable: false),
+    );
+    networkSettingNotifier.update((state) => state.copyWith(systemProxy: true));
   }
 
   void updateSystemProxy() {

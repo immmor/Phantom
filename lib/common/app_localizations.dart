@@ -239,6 +239,7 @@ const _extra = <String, List<String>>{
   '黄铜齿轮 · 铆钉铜框 · 怀表刻度': ['黄铜齿轮 · 铆钉铜框 · 怀表刻度', 'Brass gears · Riveted copper frames · Pocket-watch dial', '黄銅の歯車・リベット銅枠・懐中時計の目盛り', 'Латунные шестерни · Клёпаные медные рамы · Циферблат', '황동 기어 · 리벳 구리 프레임 · 회중시계 눈금', 'Engranajes de latón · Marcos de cobre remachados · Esfera de reloj', 'Bánh răng đồng · Khung đồng tán đinh · Mặt đồng hồ quả quýt', 'تروس نحاسية · إطارات نحاسية مبرشمة · قرص ساعة جيب'],
   '糖果泡泡': ['糖果泡泡', 'Candy Bubbles', 'キャンディバブル', 'Конфетные пузыри', '캔디 버블', 'Burbujas de caramelo', 'Bong bóng kẹo', 'فقاعات الحلوى'],
   '气泡虹光 · 粉彩渐变 · 棉花糖描边': ['气泡虹光 · 粉彩渐变 · 棉花糖描边', 'Iridescent bubbles · Pastel gradients · Marshmallow outlines', '虹色バブル・パステルグラデーション・マシュマロ縁取り', 'Радужные пузыри · Пастельные градиенты · Зефирные контуры', '무지개빛 버블 · 파스텔 그라데이션 · 마시멜로 테두리', 'Burbujas iridiscentes · Degradados pastel · Contornos malvavisco', 'Bong bóng óng ánh · Chuyển sắc pastel · Viền kẹo dẻo', 'فقاعات قزحية · تدرجات باستيل · حدود مارشميلو'],
+  'tunModeHint': ['TUN 隧道模式（关闭则使用系统代理）', 'TUN tunnel mode (off = system proxy)', 'TUN トンネルモード（オフ時はシステムプロキシ）', 'Режим TUN (выкл. — системный прокси)', 'TUN 터널 모드 (끄면 시스템 프록시)', 'Modo túnel TUN (desactivado = proxy del sistema)', 'Chế độ TUN (tắt = proxy hệ thống)', 'وضع نفق TUN (عند الإيقاف = وكيل النظام)'],
 };
 
 extension AppLocalizationsExtra on AppLocalizations {
@@ -421,6 +422,8 @@ extension AppLocalizationsExtra on AppLocalizations {
   String get currentVersion => _tr('currentVersion');
 
   String get tunnel => _tr('tunnel');
+
+  String get tunModeHint => _tr('tunModeHint');
 
   /// 主题选择页文案：未收录的主题原文直接回落。
   String get themePickerHint => _tr('themePickerHint');

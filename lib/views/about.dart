@@ -401,10 +401,19 @@ class _ConnectedDevicesViewState extends State<ConnectedDevicesView> {
     });
   }
 
+  String _formatUpdatedAt(String raw) {
+    final date = parseServerDate(raw);
+    if (date == null) return raw;
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${date.year}-${two(date.month)}-${two(date.day)} '
+        '${two(date.hour)}:${two(date.minute)}:${two(date.second)}';
+  }
+
   Widget _buildDeviceTile(TrafficDevice device) {
     final name = device.name.isEmpty
         ? appLocalizations.unknownDevice
         : device.name;
+    final updatedAt = _formatUpdatedAt(device.updatedAt);
     final totalTraffic = _formatBytes(
       (device.upTotal + device.downTotal).round(),
     );
@@ -442,10 +451,10 @@ class _ConnectedDevicesViewState extends State<ConnectedDevicesView> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (device.updatedAt.isNotEmpty) ...[
+                if (updatedAt.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
-                    device.updatedAt,
+                    updatedAt,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: context.textTheme.bodySmall?.copyWith(

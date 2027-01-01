@@ -114,7 +114,8 @@ class CoreService extends CoreHandlerInterface {
         return;
       }
     }
-    _process = await Process.start(appPath.corePath, [arg]);
+    final corePath = await appPath.preparedCorePath;
+    _process = await Process.start(corePath, [arg]);
     _process?.stdout.listen((_) {});
     _process?.stderr.listen((e) {
       final error = utf8.decode(e);

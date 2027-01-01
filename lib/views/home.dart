@@ -439,6 +439,9 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
   /// 模式切换：带编辑式标签的轻量分段控件
   Widget _buildModeSelector(Color accent, Color outline) {
     final mode = ref.watch(patchClashConfigProvider.select((s) => s.mode));
+    final tunEnable = ref.watch(
+      patchClashConfigProvider.select((s) => s.tun.enable),
+    );
     final networkDetection = ref.watch(networkDetectionProvider);
     final ipInfo = networkDetection.ipInfo;
     final traffics = ref.watch(trafficsProvider).list;
@@ -473,6 +476,15 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
+              if (system.isDesktop) ...[
+                _tunModeChip(tunEnable, accent, outline),
+                Container(
+                  width: 1,
+                  height: 22,
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  color: outline.withValues(alpha: 0.12),
+                ),
+              ],
               Expanded(
                 child: _modeChip(
                   appLocalizations.direct,
@@ -482,7 +494,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
                   outline,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               Expanded(
                 child: _modeChip(
                   appLocalizations.rule,
@@ -492,7 +504,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
                   outline,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               Expanded(
                 child: _modeChip(
                   appLocalizations.global,
@@ -505,7 +517,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
               Container(
                 width: 1,
                 height: 22,
-                margin: const EdgeInsets.symmetric(horizontal: 8),
+                margin: const EdgeInsets.symmetric(horizontal: 6),
                 color: outline.withValues(alpha: 0.12),
               ),
               SizedBox(
@@ -537,6 +549,42 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
     );
   }
 
+  Widget _tunModeChip(bool selected, Color accent, Color outline) {
+    return Tooltip(
+      message: appLocalizations.tunModeHint,
+      child: GestureDetector(
+        onTap: () => appController.changeTunMode(!selected),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected
+                ? accent.withValues(alpha: 0.16)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected
+                  ? accent.withValues(alpha: 0.55)
+                  : outline.withValues(alpha: 0.1),
+              width: 1,
+            ),
+          ),
+          child: Text(
+            'TUN',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              letterSpacing: 0.4,
+              color: selected ? accent : context.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _modeChip(
     String label,
     Mode mode,
@@ -549,7 +597,7 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
         decoration: BoxDecoration(
           color: selected
               ? accent.withValues(alpha: 0.1)
@@ -564,6 +612,8 @@ class _PhantomHomeViewState extends ConsumerState<PhantomHomeView>
         ),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -45,6 +47,43 @@ class AppPath {
 
   String get corePath {
     return join(executableDirPath, 'FlClashCore$executableExtension');
+  }
+
+  /// macOS 会阻止（TCC App Management）修改 .app 包内的内核权限，
+  /// 因此把内核复制到数据目录再授权运行；其他平台仍使用 app 目录内的内核。
+  Future<String> get preparedCorePath async {
+    if (!system.isMacOS) {
+      return corePath;
+    }
+    final sourceFile = File(corePath);
+    if (!await sourceFile.exists()) {
+      return corePath;
+    }
+    final targetPath = join(await homeDirPath, 'FlClashCore');
+    final targetFile = File(targetPath);
+    var needCopy = true;
+    if (await targetFile.exists()) {
+      try {
+        if (await targetFile.length() == await sourceFile.length()) {
+          final sourceDigest = await sha256.bind(sourceFile.openRead()).first;
+          final targetDigest = await sha256.bind(targetFile.openRead()).first;
+          needCopy = sourceDigest != targetDigest;
+        }
+      } catch (_) {
+        needCopy = true;
+      }
+    }
+    if (!needCopy) {
+      return targetPath;
+    }
+    try {
+      await targetFile.safeDelete();
+      await sourceFile.copy(targetPath);
+      return targetPath;
+    } catch (e) {
+      commonPrint.log('prepareCorePath failed: $e', logLevel: LogLevel.warning);
+      return corePath;
+    }
   }
 
   String get helperPath {

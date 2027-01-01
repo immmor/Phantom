@@ -44,13 +44,16 @@ class System {
   }
 
   Future<bool> checkIsAdmin() async {
-    final corePath = appPath.corePath.replaceAll(' ', '\\\\ ');
+    final corePath = await appPath.preparedCorePath;
     if (system.isWindows) {
       final result = await windows?.checkService();
       return result == WindowsHelperServiceStatus.running;
     } else if (system.isMacOS) {
       final result = await Process.run('stat', ['-f', '%Su:%Sg %Sp', corePath]);
       final output = result.stdout.trim();
+      commonPrint.log(
+        'checkIsAdmin macos: path=$corePath output=$output stderr=${result.stderr.toString().trim()}',
+      );
       if (output.startsWith('root:admin') && output.contains('rws')) {
         return true;
       }
@@ -70,7 +73,8 @@ class System {
     if (system.isAndroid) {
       return AuthorizeCode.error;
     }
-    final corePath = appPath.corePath.replaceAll(' ', '\\\\ ');
+    final corePath = await appPath.preparedCorePath;
+    final quotedCorePath = "'${corePath.replaceAll("'", "'\\''")}'";
     final isAdmin = await checkIsAdmin();
     if (isAdmin) {
       return AuthorizeCode.none;
@@ -85,12 +89,19 @@ class System {
     }
 
     if (system.isMacOS) {
-      final shell = 'chown root:admin $corePath; chmod +sx $corePath';
+      final shell =
+          'chown root:admin $quotedCorePath; chmod +sx $quotedCorePath';
+      final appleScript = shell
+          .replaceAll('\\', '\\\\')
+          .replaceAll('"', '\\"');
       final arguments = [
         '-e',
-        'do shell script "$shell" with administrator privileges',
+        'do shell script "$appleScript" with administrator privileges',
       ];
       final result = await Process.run('osascript', arguments);
+      commonPrint.log(
+        'authorizeCore macos: exitCode=${result.exitCode} stdout=${result.stdout.toString().trim()} stderr=${result.stderr.toString().trim()}',
+      );
       if (result.exitCode != 0) {
         return AuthorizeCode.error;
       }
@@ -106,7 +117,7 @@ class System {
       );
       final arguments = [
         '-c',
-        'echo "$password" | sudo -S chown root:root "$corePath" && echo "$password" | sudo -S chmod +sx "$corePath"',
+        'echo "$password" | sudo -S chown root:root $quotedCorePath && echo "$password" | sudo -S chmod +sx $quotedCorePath',
       ];
       final result = await Process.run(shell, arguments);
       if (result.exitCode != 0) {
