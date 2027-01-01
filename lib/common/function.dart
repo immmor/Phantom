@@ -71,15 +71,16 @@ Future<T> retry<T>({
   required bool Function(T res) retryIf,
   Duration delay = midDuration,
 }) async {
-  int attempts = 0;
-  while (attempts < maxAttempts) {
-    final res = await task();
+  var attempts = 0;
+  late T res;
+  while (true) {
+    res = await task();
+    attempts++;
     if (!retryIf(res) || attempts >= maxAttempts) {
       return res;
     }
-    attempts++;
+    await Future.delayed(delay);
   }
-  throw 'retry error';
 }
 
 final debouncer = Debouncer();

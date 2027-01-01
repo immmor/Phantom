@@ -1506,9 +1506,16 @@ extension CoreControllerExt on AppController {
       final AuthorizeCode code;
       try {
         code = await system.authorizeCore();
-      } finally {
+      } catch (e, s) {
+        commonPrint.log(
+          'requestAdmin: authorize exception=$e, $s',
+          logLevel: LogLevel.warning,
+        );
         _isAuthorizingTun = false;
+        _handleTunAuthorizeFailed();
+        return Result.error('');
       }
+      _isAuthorizingTun = false;
       commonPrint.log('requestAdmin: authorize result=${code.name}');
       switch (code) {
         case AuthorizeCode.success:

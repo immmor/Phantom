@@ -351,7 +351,12 @@ class Request {
       if (response.statusCode != HttpStatus.ok) {
         return false;
       }
-      return (response.data as String) == globalState.coreSHA256;
+      final data = response.data as String;
+      final expected = globalState.coreSHA256;
+      if (expected.isEmpty) {
+        return data.isNotEmpty;
+      }
+      return data == expected;
     } catch (_) {
       return false;
     }
@@ -370,6 +375,12 @@ class Request {
         return false;
       }
       final data = response.data as String;
+      if (data.isNotEmpty) {
+        commonPrint.log(
+          'startCoreByHelper failed: $data',
+          logLevel: LogLevel.warning,
+        );
+      }
       return data.isEmpty;
     } catch (_) {
       return false;

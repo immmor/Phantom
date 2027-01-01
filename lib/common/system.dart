@@ -81,9 +81,17 @@ class System {
     }
 
     if (system.isWindows) {
-      final result = await windows?.registerService();
-      if (result == true) {
-        return AuthorizeCode.success;
+      try {
+        final result = await windows?.registerService();
+        commonPrint.log('authorizeCore windows: registerService=$result');
+        if (result == true) {
+          return AuthorizeCode.success;
+        }
+      } catch (e, s) {
+        commonPrint.log(
+          'authorizeCore windows: registerService failed: $e, $s',
+          logLevel: LogLevel.warning,
+        );
       }
       return AuthorizeCode.error;
     }
@@ -244,40 +252,70 @@ class Windows {
       return true;
     }
 
+    final helperPath = appPath.helperPath;
+    if (!await File(helperPath).exists()) {
+      commonPrint.log(
+        'registerService: helper not found: $helperPath',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
+
     final command = [
       '/c',
       if (status == WindowsHelperServiceStatus.presence) ...[
         'taskkill',
         '/F',
         '/IM',
-        '$appHelperService.exe'
-            ' & '
-            'sc',
+        '$appHelperService.exe',
+        '&',
+        'sc',
+        'stop',
+        appHelperService,
+        '&',
+        'sc',
         'delete',
         appHelperService,
+        '&',
+        'ping',
+        '-n',
+        '2',
+        '127.0.0.1',
+        '>nul',
         '&',
       ],
       'sc',
       'create',
       appHelperService,
-      'binPath= "${appPath.helperPath}"',
+      'binPath= "$helperPath"',
       'start= auto',
-      '&&',
+      '&',
       'sc',
       'start',
       appHelperService,
     ].join(' ');
 
+    commonPrint.log('registerService: status=${status.name} cmd=$command');
     final res = runas('cmd.exe', command);
+    if (!res) {
+      commonPrint.log(
+        'registerService: runas failed, maybe UAC cancelled',
+        logLevel: LogLevel.warning,
+      );
+      return false;
+    }
 
     await Future.delayed(Duration(milliseconds: 300));
     final retryStatus = await retry(
       task: checkService,
-      maxAttempts: 5,
+      maxAttempts: 15,
       retryIf: (status) => status != WindowsHelperServiceStatus.running,
-      delay: Duration(seconds: 1),
+      delay: Duration(milliseconds: 800),
     );
-    return res && retryStatus == WindowsHelperServiceStatus.running;
+    commonPrint.log(
+      'registerService: retryStatus=${retryStatus.name} coreSHA256=${globalState.coreSHA256}',
+    );
+    return retryStatus == WindowsHelperServiceStatus.running;
   }
 
   Future<bool> registerTask(String appName) async {
