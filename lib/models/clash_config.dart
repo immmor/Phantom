@@ -197,7 +197,13 @@ extension TunExt on Tun {
         ? defaultBypassPrivateRouteAddress
         : routeAddress;
     return switch (system.isDesktop) {
-      true => copyWith(autoRoute: true, routeAddress: []),
+      // Windows 上 system/mixed 栈在部分机器"网卡 Up、路由正确但完全不通"，
+      // 强制使用实测最稳定的 gvisor 栈
+      true => copyWith(
+        autoRoute: true,
+        routeAddress: [],
+        stack: system.isWindows ? TunStack.gvisor : stack,
+      ),
       false => copyWith(
         autoRoute: mRouteAddress.isEmpty ? true : false,
         routeAddress: mRouteAddress,

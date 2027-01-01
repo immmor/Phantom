@@ -134,6 +134,9 @@ Future<Map<String, dynamic>> _makeRealProfileTask(
   if (system.isDesktop) {
     // Windows TUN 接管默认路由后，内核自身出站必须绑定物理网卡，否则会回环进 TUN 导致断网
     rawConfig['tun']['auto-detect-interface'] = true;
+    // 订阅若自带 interface-name 会把出站锁死在可能已失效的网卡上（此时
+    // auto-detect-interface 不再生效），桌面端统一移除，交给内核自动探测
+    rawConfig.remove('interface-name');
   }
   rawConfig['geodata-loader'] = realPatchConfig.geodataLoader.name;
   if (rawConfig['sniffer']?['sniff'] != null) {

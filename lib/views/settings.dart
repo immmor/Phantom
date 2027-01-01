@@ -5,6 +5,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/about.dart';
 import 'package:fl_clash/views/access.dart';
+import 'package:fl_clash/views/logs.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,6 +117,8 @@ class SettingsView extends ConsumerWidget {
           const _LocaleItem(),
           _buildHairline(outline),
           const _ThemeItem(),
+          _buildHairline(outline),
+          const _LogsItem(),
           _buildHairline(outline),
           if (system.isAndroid) ...[
             const _AccessItem(),
@@ -271,6 +274,19 @@ class _InfoItem extends StatelessWidget {
       leading: const Icon(Icons.info),
       title: Text(context.appLocalizations.about),
       delegate: OpenDelegate(widget: const AboutView()),
+    );
+  }
+}
+
+class _LogsItem extends StatelessWidget {
+  const _LogsItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const Icon(Icons.article_outlined),
+      title: Text(context.appLocalizations.logs),
+      delegate: OpenDelegate(widget: const LogsView()),
     );
   }
 }
