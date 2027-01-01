@@ -191,8 +191,11 @@ Future<Map<String, dynamic>> _makeRealProfileTask(
   }
   final isEnableDns = rawConfig['dns']['enable'] == true;
   final systemDns = 'system://';
-  if (overrideDns || !isEnableDns) {
-    final dns = switch (!isEnableDns) {
+  // TUN 模式下 DNS 由内核接管（any:53 劫持），订阅自带的 DNS 上游可能不可达，
+  // 强制改用应用内置 DNS（doh.pub/alidns + system://），保证 TUN 下能解析
+  final forceDesktopDns = realPatchConfig.tun.enable && system.isDesktop;
+  if (overrideDns || !isEnableDns || forceDesktopDns) {
+    final dns = switch (!isEnableDns || forceDesktopDns) {
       true => realPatchConfig.dns.copyWith(
         nameserver: [...realPatchConfig.dns.nameserver, systemDns],
       ),

@@ -1735,19 +1735,28 @@ extension SystemControllerExt on AppController {
             'changeTunMode: tun adapter($device) not found, rollback to system proxy',
             logLevel: LogLevel.warning,
           );
-          patchClashConfigNotifier.update(
-            (state) => state.copyWith(tun: state.tun.copyWith(enable: false)),
-          );
-          networkSettingNotifier.update(
-            (state) => state.copyWith(systemProxy: true),
-          );
-          await applyProfile(force: true);
-          globalState.showNotifier(appLocalizations.tunStartFailed);
+          await _rollbackWindowsTun(patchClashConfigNotifier,
+              networkSettingNotifier);
           return;
         }
-        // TUN 网卡已建但用户仍反馈没网时，用 DNS / 纯 IP / 域名三个探针区分
-        // 是路由回环、DNS 还是出站问题
-        unawaited(_diagnoseWindowsTun());
+        // 网卡已建但流量不通时（路由回环/DNS 异常等），curl 走系统路由（TUN）
+        // 不受应用代理影响，探测失败则回滚到系统代理，保证用户始终有网
+        var connected = await _probeWindowsTun();
+        if (!connected) {
+          await Future.delayed(const Duration(seconds: 1));
+          connected = await _probeWindowsTun();
+        }
+        if (!connected) {
+          commonPrint.log(
+            'changeTunMode: tun connectivity check failed, rollback to system proxy',
+            logLevel: LogLevel.warning,
+          );
+          // 记录 DNS / 纯 IP / 域名探针结果，便于从日志页定位是哪一层断了
+          unawaited(_diagnoseWindowsTun());
+          await _rollbackWindowsTun(patchClashConfigNotifier,
+              networkSettingNotifier);
+          return;
+        }
       }
       return;
     }
@@ -1757,10 +1766,42 @@ extension SystemControllerExt on AppController {
     networkSettingNotifier.update((state) => state.copyWith(systemProxy: true));
   }
 
+  Future<void> _rollbackWindowsTun(
+    PatchClashConfig patchClashConfigNotifier,
+    NetworkSetting networkSettingNotifier,
+  ) async {
+    patchClashConfigNotifier.update(
+      (state) => state.copyWith(tun: state.tun.copyWith(enable: false)),
+    );
+    networkSettingNotifier.update(
+      (state) => state.copyWith(systemProxy: true),
+    );
+    await applyProfile(force: true);
+    globalState.showNotifier(appLocalizations.tunStartFailed);
+  }
+
   Future<bool> _hasWindowsAdapter(String device) async {
     try {
       final result = await Process.run('ipconfig', []);
       return result.stdout.toString().contains(device);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// curl 走系统路由（TUN 模式下即 TUN 网卡），不读取应用代理设置；
+  /// 返回 false 表示 TUN 链路不通。系统没有 curl 时跳过检测视为通过。
+  Future<bool> _probeWindowsTun() async {
+    try {
+      final result = await Process.run('curl', [
+        '-sS',
+        '-m',
+        '8',
+        '-o',
+        'NUL',
+        'https://www.gstatic.com/generate_204',
+      ]);
+      return result.exitCode == 0;
     } catch (_) {
       return true;
     }
