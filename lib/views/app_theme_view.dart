@@ -100,6 +100,9 @@ class _AppThemeViewState extends State<AppThemeView> {
           ),
           SafeArea(
             bottom: false,
+            // 用 viewPadding 保底：padding.top 可能被消耗或被全局钳制，
+            // 会导致自绘标题栏顶进刘海区域
+            minimum: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
             child: Column(
               children: [
                 _buildTitleBar(context),
